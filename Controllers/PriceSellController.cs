@@ -49,12 +49,8 @@ public class PriceSellController : Controller
 
         var priceSells = await (
             from ps in _context.PriceSells
-
-            join cg in _context.CustomerGroups
-                on ps.cust_code equals cg.SUB_CODE
-
             join uc in _context.UserXCustomers
-                on cg.MAIN_CUST equals uc.CustomerMain
+                on ps.cust_code equals uc.CustomerMain
 
             where uc.UserName == username
 
