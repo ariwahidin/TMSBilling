@@ -30,12 +30,38 @@ public class PriceSellController : Controller
         _logger = logger;
     }
 
+    //public async Task<IActionResult> Index()
+    //{
+    //    ViewBag.PendingApprovalCount = await _context.PriceSellApprovals
+    //        .CountAsync(x => x.Status == "PENDING");
+
+    //    var priceSells = await _context.PriceSells.ToListAsync();
+
+    //    return View(priceSells);
+    //}
+
     public async Task<IActionResult> Index()
     {
+        var username = HttpContext.Session.GetString("username") ?? "System";
+
         ViewBag.PendingApprovalCount = await _context.PriceSellApprovals
             .CountAsync(x => x.Status == "PENDING");
 
-        var priceSells = await _context.PriceSells.ToListAsync();
+        var priceSells = await (
+            from ps in _context.PriceSells
+
+            join cg in _context.CustomerGroups
+                on ps.cust_code equals cg.SUB_CODE
+
+            join uc in _context.UserXCustomers
+                on cg.MAIN_CUST equals uc.CustomerMain
+
+            where uc.UserName == username
+
+            select ps
+        )
+        .Distinct()
+        .ToListAsync();
 
         return View(priceSells);
     }
