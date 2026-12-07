@@ -800,7 +800,7 @@
 
                     <div class="col-md-6 col-lg-4">
                         <label asp-for="CustomerCode" class="form-label">
-                            Customer
+                            Customer ID
                         </label>
                         <select asp-for="CustomerCode"
                                 asp-items="Model.Customers"
@@ -814,15 +814,15 @@
 
                     <div class="col-md-6 col-lg-4">
                         <label asp-for="SupplierCode" class="form-label">
-                            Supplier <span class="rp-required">*</span>
+                            Transporter <span class="rp-required">*</span>
                         </label>
 
                         <select asp-for="SupplierCode"
                                 asp-items="Model.Suppliers"
                                 class="form-select js-select2"
                                 id="SupplierCode"
-                                data-placeholder="Select Supplier">
-                            <option value="">Select Supplier</option>
+                                data-placeholder="Select Transporter">
+                            <option value="">Select Transporter</option>
                         </select>
 
                         <span asp-validation-for="SupplierCode"></span>

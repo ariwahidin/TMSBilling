@@ -329,7 +329,7 @@ namespace TMSBilling.Controllers
             {
                 ModelState.AddModelError(
                     nameof(vm.CustomerCode),
-                    "Customer is required to resolve Price Sell.");
+                    "Customer ID is required to resolve Price Sell.");
 
                 await RepopulateFormAsync(vm);
                 return View("Form", vm);
@@ -388,10 +388,15 @@ namespace TMSBilling.Controllers
             // Resolve Price Sell
             // -----------------------------------------------------
 
+            var customer = await _context.Customers
+                .AsNoTracking()
+                .Where(x => x.CUST_CODE == customerCode)
+                .FirstAsync();
+
             var priceSellCandidates = await _context.PriceSells
                 .AsNoTracking()
                 .Where(x =>
-                    x.cust_code == customerCode &&
+                    x.cust_code == customer.MAIN_CUST &&
                     x.origin == tariffRouteCode &&
                     x.dest == tariffRouteCode &&
                     x.serv_type == defaultServiceType &&
@@ -410,7 +415,7 @@ namespace TMSBilling.Controllers
             {
                 ModelState.AddModelError(
                     string.Empty,
-                    $"Price Sell not found. Customer: {customerCode}, " +
+                    $"Price Sell not found. Customer Main: {customer.MAIN_CUST}, " +
                     $"Route: {tariffRouteCode}, Service: {defaultServiceType}, " +
                     $"Moda: {defaultServiceModa}, Truck Size: {defaultTruckSize}, " +
                     $"UOM: {defaultChargeUom}, Plan Date: {vm.PlanDate:yyyy-MM-dd}.");
