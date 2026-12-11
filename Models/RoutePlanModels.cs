@@ -265,6 +265,8 @@ namespace TMSBilling.Models
         // Navigation
         public ICollection<RoutePlanStop> Stops { get; set; }
             = new List<RoutePlanStop>();
+
+        public RoutePlanExternalHeaderSnapshot? ExternalSnapshot { get; set; }
     }
 
     //[Table("TRC_ROUTE_PLAN_H")]
@@ -411,6 +413,8 @@ namespace TMSBilling.Models
         public RoutePlanHeader? RoutePlan { get; set; }
 
         public ICollection<RoutePlanStopHistory> History { get; set; } = new List<RoutePlanStopHistory>();
+
+        public RoutePlanExternalPointSnapshot? ExternalPoint { get; set; }
     }
 
     [Table("TRC_ROUTE_PLAN_STOP_HISTORY")]
@@ -446,5 +450,86 @@ namespace TMSBilling.Models
 
         [ForeignKey(nameof(RoutePlanStopId))]
         public RoutePlanStop? Stop { get; set; }
+    }
+
+    // =========================================================
+    // NEW ENTITY: TRC_ROUTE_PLAN_EXTERNAL_H
+    // =========================================================
+    [Table("TRC_ROUTE_PLAN_EXTERNAL_H")]
+    public class RoutePlanExternalHeaderSnapshot
+    {
+        [Key, Column("ID")] public long Id { get; set; }
+        [Column("ROUTE_PLAN_ID")] public int RoutePlanId { get; set; }
+        [Required, StringLength(100), Column("EXTERNAL_FLEET_TASK_ID")] public string ExternalFleetTaskId { get; set; } = string.Empty;
+        [StringLength(50), Column("STATUS_RAW_TYPE")] public string? StatusRawType { get; set; }
+        [StringLength(100), Column("STATUS_NAME")] public string? StatusName { get; set; }
+        [Column("VEHICLE_EXTERNAL_ID")] public int? VehicleExternalId { get; set; }
+        [StringLength(50), Column("VEHICLE_LICENSE_PLATE")] public string? VehicleLicensePlate { get; set; }
+        [Column("DRIVER_EXTERNAL_ID")] public int? DriverExternalId { get; set; }
+        [StringLength(150), Column("DRIVER_NAME")] public string? DriverName { get; set; }
+        [StringLength(50), Column("DRIVER_PHONE")] public string? DriverPhone { get; set; }
+        [StringLength(50), Column("PHONE_NUMBER")] public string? PhoneNumber { get; set; }
+        [Column("EXPECTED_DEPARTURE_ON")] public DateTimeOffset? ExpectedDepartureOn { get; set; }
+        [Column("ESTIMATED_ARRIVAL_ON")] public DateTimeOffset? EstimatedArrivalOn { get; set; }
+        [Column("ACTUAL_DEPARTURE_ON")] public DateTimeOffset? ActualDepartureOn { get; set; }
+        [Column("ACTUAL_ARRIVAL_ON")] public DateTimeOffset? ActualArrivalOn { get; set; }
+        [StringLength(100), Column("AUTOCOMPLETE_SOURCE")] public string? AutocompleteSource { get; set; }
+        [Column("NOTE")] public string? Note { get; set; }
+        [Column("CREATED_ON_EXTERNAL")] public DateTimeOffset? CreatedOnExternal { get; set; }
+        [StringLength(150), Column("CREATED_BY_EXTERNAL")] public string? CreatedByExternal { get; set; }
+        [Column("UPDATED_ON_EXTERNAL")] public DateTimeOffset? UpdatedOnExternal { get; set; }
+        [StringLength(150), Column("UPDATED_BY_EXTERNAL")] public string? UpdatedByExternal { get; set; }
+        [Required, Column("RESPONSE_JSON", TypeName = "nvarchar(max)")] public string ResponseJson { get; set; } = "{}";
+        [Column("FETCHED_AT")] public DateTime FetchedAt { get; set; }
+        [Column("CREATED_AT")] public DateTime CreatedAt { get; set; }
+        [ForeignKey(nameof(RoutePlanId))] public RoutePlanHeader? RoutePlan { get; set; }
+        public ICollection<RoutePlanExternalPointSnapshot> Points { get; set; } = new List<RoutePlanExternalPointSnapshot>();
+    }
+
+    // =========================================================
+    // NEW ENTITY: TRC_ROUTE_PLAN_EXTERNAL_POINTS
+    // One external point maps to one RoutePlanStop transaction row.
+    // Repeated MasterRouteStopId is safe because RoutePlanStop.Id is unique per row.
+    // =========================================================
+    [Table("TRC_ROUTE_PLAN_EXTERNAL_POINTS")]
+    public class RoutePlanExternalPointSnapshot
+    {
+        [Key, Column("ID")] public long Id { get; set; }
+        [Column("EXTERNAL_HEADER_ID")] public long ExternalHeaderId { get; set; }
+        [Column("ROUTE_PLAN_STOP_ID")] public int RoutePlanStopId { get; set; }
+        [Required, StringLength(100), Column("EXTERNAL_POINT_ID")] public string ExternalPointId { get; set; } = string.Empty;
+        [Column("PLAN_SEQUENCE")] public int PlanSequence { get; set; }
+        [Column("ACTUAL_SEQUENCE")] public int? ActualSequence { get; set; }
+        [StringLength(30), Column("EXTERNAL_TYPE")] public string? ExternalType { get; set; }
+        [StringLength(50), Column("STATUS_RAW_TYPE")] public string? StatusRawType { get; set; }
+        [StringLength(100), Column("STATUS_NAME")] public string? StatusName { get; set; }
+        [StringLength(20), Column("STATUS_BACKGROUND_COLOR")] public string? StatusBackgroundColor { get; set; }
+        [StringLength(20), Column("STATUS_FOREGROUND_COLOR")] public string? StatusForegroundColor { get; set; }
+        [StringLength(100), Column("ADDRESS_ID")] public string? AddressId { get; set; }
+        [StringLength(50), Column("ADDRESS_TYPE")] public string? AddressType { get; set; }
+        [StringLength(250), Column("ADDRESS_NAME")] public string? AddressName { get; set; }
+        [StringLength(500), Column("ADDRESS_FULL_NAME")] public string? AddressFullName { get; set; }
+        [StringLength(30), Column("GEOLOCATION_TYPE")] public string? GeolocationType { get; set; }
+        [Column("LATITUDE")] public double? Latitude { get; set; }
+        [Column("LONGITUDE")] public double? Longitude { get; set; }
+        [Column("GEOFENCE_RADIUS")] public int? GeofenceRadius { get; set; }
+        [StringLength(50), Column("ACTIVITY_RAW_TYPE")] public string? ActivityRawType { get; set; }
+        [StringLength(100), Column("ACTIVITY_NAME")] public string? ActivityName { get; set; }
+        [Column("TARGET_TIME_ARRIVAL")] public DateTimeOffset? TargetTimeArrival { get; set; }
+        [Column("TARGET_TIME_DEPARTURE")] public DateTimeOffset? TargetTimeDeparture { get; set; }
+        [Column("ACTUAL_TIME_ARRIVAL")] public DateTimeOffset? ActualTimeArrival { get; set; }
+        [Column("ACTUAL_TIME_DEPARTURE")] public DateTimeOffset? ActualTimeDeparture { get; set; }
+        [StringLength(50), Column("SERVICE_TIME")] public string? ServiceTime { get; set; }
+        [StringLength(50), Column("ACTUAL_SERVICE_TIME")] public string? ActualServiceTime { get; set; }
+        [StringLength(50), Column("ESTIMATED_DURATION")] public string? EstimatedDuration { get; set; }
+        [Column("ESTIMATED_DISTANCE")] public decimal? EstimatedDistance { get; set; }
+        [Column("ACTUAL_DISTANCE")] public decimal? ActualDistance { get; set; }
+        [Column("NOTE")] public string? Note { get; set; }
+        [Column("IS_TARGET_TIME_EXISTS")] public bool? IsTargetTimeExists { get; set; }
+        [Column("IS_TARGET_TIME_REASONABLE")] public bool? IsTargetTimeReasonable { get; set; }
+        [Required, Column("RESPONSE_JSON", TypeName = "nvarchar(max)")] public string ResponseJson { get; set; } = "{}";
+        [Column("FETCHED_AT")] public DateTime FetchedAt { get; set; }
+        [ForeignKey(nameof(ExternalHeaderId))] public RoutePlanExternalHeaderSnapshot? ExternalHeader { get; set; }
+        [ForeignKey(nameof(RoutePlanStopId))] public RoutePlanStop? RoutePlanStop { get; set; }
     }
 }

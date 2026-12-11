@@ -240,84 +240,88 @@ namespace TMSBilling.Controllers
                 job.PodDetailsJson = System.Text.Json.JsonSerializer.Serialize(flagsList);
             }
 
-            //ViewBag.DashboardMinimized = Request.Cookies["JobList_DashboardMin"] == "1";
-
             ViewBag.DashboardMinimized = Request.Cookies["JobList_DashboardMin"] != "0";
 
             return View(data);
         }
 
 
-        //private const string CookieDateFilter = "JobList_DateFilter";
-        //public async Task<IActionResult> Index(DateTime? startDate, DateTime? endDate)
-        //{
-        //    // Default: 7 hari terakhir
-        //    if (!startDate.HasValue)
-        //        startDate = DateTime.Now.AddDays(-7).Date;
-
-        //    if (!endDate.HasValue)
-        //        endDate = DateTime.Now.AddDays(+2).Date;
-
-        //    ViewBag.StartDate = startDate.Value.ToString("yyyy-MM-dd");
-        //    ViewBag.EndDate = endDate.Value.ToString("yyyy-MM-dd");
-
-        //    var data = await GetJobSummaryQuery(startDate.Value, endDate.Value).ToListAsync();
-
-        //    // Build POD summary for each job
-        //    var jobIds = data.Select(d => d.JobId).ToList();
-        //    var podData = await _context.JobPODs
-        //        .Where(p => jobIds.Contains(p.jobid))
-        //        .ToListAsync();
-
-        //    foreach (var job in data)
-        //    {
-        //        var pod = podData.FirstOrDefault(p => p.jobid == job.JobId);
-        //        if (pod != null)
-        //        {
-        //            var filledFields = new List<string>();
-        //            if (pod.outorigin_date.HasValue) filledFields.Add("Out Date");
-        //            if (pod.arriv_date.HasValue) filledFields.Add("Arriv Date");
-        //            if (pod.unloading_date.HasValue) filledFields.Add("Unloading Date");
-        //            if (!string.IsNullOrEmpty(pod.arriv_pic)) filledFields.Add("Rcv By");
-        //            if (pod.pod_ret_date.HasValue) filledFields.Add("Return Date");
-        //            if (!string.IsNullOrEmpty(pod.pod_ret_pic)) filledFields.Add("POD Rcv By");
-        //            if (pod.pod_send_date.HasValue) filledFields.Add("POD Send Date");
-        //            if (!string.IsNullOrEmpty(pod.pod_send_pic)) filledFields.Add("POD Send By");
-        //            if (!string.IsNullOrEmpty(pod.spd_no)) filledFields.Add("SPD No");
-        //            if (pod.pod_status.HasValue) filledFields.Add("Pallet Deliv");
-        //            if (pod.failure_id.HasValue) filledFields.Add("Failure");
-        //            if (pod.failure_type_id.HasValue) filledFields.Add("Failure Type");
-        //            if (pod.epod_date.HasValue) filledFields.Add("E-Pod Date");
-        //            if (!string.IsNullOrEmpty(pod.pod_remark)) filledFields.Add("Remark");
-
-        //            job.PodSummary = $"{filledFields.Count}/14";
-        //            job.PodTooltip = filledFields.Any()
-        //                ? "Filled: " + string.Join(", ", filledFields)
-        //                : "No POD data";
-        //        }
-        //        else
-        //        {
-        //            job.PodSummary = "0/14";
-        //            job.PodTooltip = "No POD data";
-        //        }
-        //    }
-
-        //    return View(data);
-        //}
 
         /// <summary>
         /// Query untuk mengambil data ringkasan Job berdasarkan rentang tanggal.
         /// Menggunakan CTE untuk menghitung total DO per job, join dengan mc_fo untuk status McEasy,
         /// dan difilter berdasarkan user yang login.
         /// </summary>
-        private IQueryable<JobSummaryViewModel> GetJobSummaryQuery(DateTime startDate, DateTime endDate)
+        //private IQueryable<JobSummaryViewModel> GetJobSummaryQuery(DateTime startDate, DateTime endDate)
+        //{
+        //    var username = HttpContext.Session.GetString("username") ?? "System";
+        //    var sql = @"
+        //        WITH tj AS (
+        //            SELECT 
+        //                jobid,
+        //                COUNT(inv_no) AS total_do
+        //            FROM TRC_JOB
+        //            GROUP BY jobid
+        //        )
+        //        SELECT 
+        //            a.id_seq AS IdSeq,
+        //            a.jobid AS JobId,
+        //            c.MAIN_CUST AS CustomerMain,
+        //            a.truck_no AS TruckNo,
+        //            a.deliv_date AS DelivDate,
+        //            a.origin AS Origin,
+        //            a.dest AS Dest,
+        //            a.truck_size AS TruckSize,
+        //            CASE 
+        //    WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
+        //    ELSE 
+        //     CASE 
+        //      WHEN a.status_job = 'DRAFT' THEN 'Draf'
+        //      WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
+        //                        WHEN a.status_job = 'CLOSED' THEN 'Closed'
+        //                        WHEN a.status_job = 'CANCELLED' THEN 'Cancel'
+        //      ELSE NULL
+        //     END
+        //   END AS MCStatus,
+        //            a.vendor_plan AS VendorPlan,
+        //            COALESCE(tj.total_do, 0) AS TotalDo,
+        //            a.driver_name as DriverName,
+        //            a.serv_type as ServiceType,
+        //            a.is_integration as IsIntegration,
+        //            '' AS PodSummary,
+        //            '' AS PodTooltip
+        //        FROM TRC_JOB_H a
+        //        LEFT JOIN tj ON a.jobid = tj.jobid
+        //        LEFT JOIN mc_fo ON mc_fo.id = a.mceasy_job_id
+        //        INNER JOIN TRC_CUST_GROUP c ON a.cust_group = c.SUB_CODE
+        //        INNER JOIN UserXCustomers d ON d.CustomerMain = c.MAIN_CUST
+        //        WHERE d.Username = {0}
+        //            AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+        //        ORDER BY a.id_seq DESC
+        //    ";
+        //    return _context.JobSummaryView.FromSqlRaw(sql, username, startDate, endDate);
+        //}
+
+
+
+
+        /// <summary>
+        /// Query untuk mengambil data ringkasan Job berdasarkan rentang tanggal.
+        /// Menggunakan CTE untuk menghitung total DO per job,
+        /// join dengan mc_fo untuk status McEasy,
+        /// dan difilter berdasarkan user yang login.
+        /// </summary>
+        private IQueryable<JobSummaryViewModel> GetJobSummaryQuery(
+            DateTime startDate,
+            DateTime endDate)
         {
             var username = HttpContext.Session.GetString("username") ?? "System";
+
             var sql = @"
                 WITH tj AS (
                     SELECT 
                         jobid,
-                        COUNT(inv_no) AS total_do
+                        COUNT(DISTINCT inv_no) AS total_do
                     FROM TRC_JOB
                     GROUP BY jobid
                 )
@@ -331,34 +335,54 @@ namespace TMSBilling.Controllers
                     a.dest AS Dest,
                     a.truck_size AS TruckSize,
                     CASE 
-				        WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
-				        ELSE 
-					        CASE 
-						        WHEN a.status_job = 'DRAFT' THEN 'Draf'
-						        WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
+                        WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
+                        ELSE 
+                            CASE 
+                                WHEN a.status_job = 'DRAFT' THEN 'Draf'
+                                WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
                                 WHEN a.status_job = 'CLOSED' THEN 'Closed'
                                 WHEN a.status_job = 'CANCELLED' THEN 'Cancel'
-						        ELSE NULL
-					        END
-			        END AS MCStatus,
+                                ELSE NULL
+                            END
+                    END AS MCStatus,
                     a.vendor_plan AS VendorPlan,
                     COALESCE(tj.total_do, 0) AS TotalDo,
-                    a.driver_name as DriverName,
-                    a.serv_type as ServiceType,
-                    a.is_integration as IsIntegration,
+                    a.driver_name AS DriverName,
+                    a.serv_type AS ServiceType,
+                    a.is_integration AS IsIntegration,
                     '' AS PodSummary,
                     '' AS PodTooltip
                 FROM TRC_JOB_H a
-                LEFT JOIN tj ON a.jobid = tj.jobid
-                LEFT JOIN mc_fo ON mc_fo.id = a.mceasy_job_id
-                INNER JOIN TRC_CUST_GROUP c ON a.cust_group = c.SUB_CODE
-                INNER JOIN UserXCustomers d ON d.CustomerMain = c.MAIN_CUST
-                WHERE d.Username = {0}
-                    AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+
+                LEFT JOIN tj 
+                    ON a.jobid = tj.jobid
+
+                LEFT JOIN mc_fo 
+                    ON mc_fo.id = a.mceasy_job_id
+
+                INNER JOIN TRC_CUST_GROUP c 
+                    ON a.cust_group = c.SUB_CODE
+
+                WHERE EXISTS (
+                    SELECT 1
+                    FROM UserXCustomers d
+                    WHERE d.CustomerMain = c.MAIN_CUST
+                      AND d.Username = {0}
+                )
+                AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+
                 ORDER BY a.id_seq DESC
             ";
-            return _context.JobSummaryView.FromSqlRaw(sql, username, startDate, endDate);
+
+            return _context.JobSummaryView.FromSqlRaw(
+                sql,
+                username,
+                startDate,
+                endDate
+            );
         }
+
+
 
         /// <summary>
         /// Halaman form untuk membuat Job baru atau edit Job yang sudah ada.

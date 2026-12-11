@@ -272,10 +272,28 @@
             </div>
         </div>
 
-        <a asp-action="Form" class="btn btn-primary flex-shrink-0">
-            <i class="fas fa-plus me-1"></i>
-            Create Plan
-        </a>
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <form asp-action="BackfillMcEasySnapshots" method="post"
+                  onsubmit="return confirm('Backfill snapshot McEasy yang belum ada untuk Route Plan lama? Data transaksi dan snapshot yang sudah ada tidak akan dihapus.');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-secondary">
+                    <i class="fas fa-database me-1"></i>
+                    Backfill McEasy
+                </button>
+            </form>
+            <form asp-action="SyncMcEasy" method="post"
+                  onsubmit="return confirm('Sync seluruh Route Plan aktif dengan data McEasy sekarang?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-primary">
+                    <i class="fas fa-sync-alt me-1"></i>
+                    Sync McEasy
+                </button>
+            </form>
+            <a asp-action="Form" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i>
+                Create Plan
+            </a>
+        </div>
     </div>
 
     <!-- Notifications -->
@@ -438,7 +456,7 @@
                                     @(string.IsNullOrWhiteSpace(item.CustomerCode)
                                                                 ? "—"
                                                                 : item.CustomerCode)
-                                                                                </td>
+                                </td>
 
                                 <td>
                                     @(item.PlannedDeparture?.ToString("dd MMM yyyy HH:mm") ?? "—")
@@ -449,13 +467,13 @@
                                         @(string.IsNullOrWhiteSpace(item.VehicleNo)
                                                                         ? "—"
                                                                         : item.VehicleNo)
-                                                                                     </span>
-                                                                                     <span class="rp-secondary-text">
+                                    </span>
+                                    <span class="rp-secondary-text">
                                         @(string.IsNullOrWhiteSpace(item.DriverName)
                                                                         ? "No driver assigned"
                                                                         : item.DriverName)
-                            </span>
-                        </td>
+                                    </span>
+                                </td>
 
                                 <td class="text-center">
                                     <span class="rp-stop-count">@item.Stops.Count</span>
@@ -474,7 +492,7 @@
                                     </a>
                                 </td>
                             </tr>
-                                        }
+                        }
                     }
                 </tbody>
             </table>

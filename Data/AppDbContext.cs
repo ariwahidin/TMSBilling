@@ -117,6 +117,9 @@ namespace TMSBilling.Data
         public DbSet<PriceBuyApprovalDetail> PriceBuyApprovalDetails => Set<PriceBuyApprovalDetail>();
         public DbSet<PriceBuyAudit> PriceBuyAudits => Set<PriceBuyAudit>();
 
+        public DbSet<RoutePlanExternalHeaderSnapshot> RoutePlanExternalHeaders { get; set; }
+        public DbSet<RoutePlanExternalPointSnapshot> RoutePlanExternalPoints { get; set; }
+
         protected void ConfigureIntegrationHub(ModelBuilder modelBuilder)
         {
             modelBuilder.Entity<Integration>(e =>
@@ -386,6 +389,13 @@ namespace TMSBilling.Data
                 .WithMany(x => x.Details)
                 .HasForeignKey(x => x.ApprovalId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+
+            modelBuilder.Entity<RoutePlanExternalHeaderSnapshot>().HasIndex(x => x.RoutePlanId).IsUnique();
+            modelBuilder.Entity<RoutePlanExternalPointSnapshot>().HasIndex(x => x.RoutePlanStopId).IsUnique();
+            modelBuilder.Entity<RoutePlanExternalPointSnapshot>().HasIndex(x => x.ExternalPointId);
+            modelBuilder.Entity<RoutePlanExternalPointSnapshot>().HasOne(x => x.RoutePlanStop).WithOne(x => x.ExternalPoint).HasForeignKey<RoutePlanExternalPointSnapshot>(x => x.RoutePlanStopId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<RoutePlanExternalHeaderSnapshot>().HasOne(x => x.RoutePlan).WithOne(x => x.ExternalSnapshot).HasForeignKey<RoutePlanExternalHeaderSnapshot>(x => x.RoutePlanId).OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

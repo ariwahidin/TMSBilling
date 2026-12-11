@@ -4648,6 +4648,302 @@ namespace TMSBilling.Migrations
                     b.ToTable("TRC_ROUTE_GROUP");
                 });
 
+            modelBuilder.Entity("TMSBilling.Models.RoutePlanExternalHeaderSnapshot", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("ID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset?>("ActualArrivalOn")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ACTUAL_ARRIVAL_ON");
+
+                    b.Property<DateTimeOffset?>("ActualDepartureOn")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ACTUAL_DEPARTURE_ON");
+
+                    b.Property<string>("AutocompleteSource")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("AUTOCOMPLETE_SOURCE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CREATED_AT");
+
+                    b.Property<string>("CreatedByExternal")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("CREATED_BY_EXTERNAL");
+
+                    b.Property<DateTimeOffset?>("CreatedOnExternal")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("CREATED_ON_EXTERNAL");
+
+                    b.Property<int?>("DriverExternalId")
+                        .HasColumnType("int")
+                        .HasColumnName("DRIVER_EXTERNAL_ID");
+
+                    b.Property<string>("DriverName")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("DRIVER_NAME");
+
+                    b.Property<string>("DriverPhone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("DRIVER_PHONE");
+
+                    b.Property<DateTimeOffset?>("EstimatedArrivalOn")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ESTIMATED_ARRIVAL_ON");
+
+                    b.Property<DateTimeOffset?>("ExpectedDepartureOn")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("EXPECTED_DEPARTURE_ON");
+
+                    b.Property<string>("ExternalFleetTaskId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("EXTERNAL_FLEET_TASK_ID");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("FETCHED_AT");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("NOTE");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("PHONE_NUMBER");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("RESPONSE_JSON");
+
+                    b.Property<int>("RoutePlanId")
+                        .HasColumnType("int")
+                        .HasColumnName("ROUTE_PLAN_ID");
+
+                    b.Property<string>("StatusName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("STATUS_NAME");
+
+                    b.Property<string>("StatusRawType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("STATUS_RAW_TYPE");
+
+                    b.Property<string>("UpdatedByExternal")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)")
+                        .HasColumnName("UPDATED_BY_EXTERNAL");
+
+                    b.Property<DateTimeOffset?>("UpdatedOnExternal")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("UPDATED_ON_EXTERNAL");
+
+                    b.Property<int?>("VehicleExternalId")
+                        .HasColumnType("int")
+                        .HasColumnName("VEHICLE_EXTERNAL_ID");
+
+                    b.Property<string>("VehicleLicensePlate")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("VEHICLE_LICENSE_PLATE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoutePlanId")
+                        .IsUnique();
+
+                    b.ToTable("TRC_ROUTE_PLAN_EXTERNAL_H");
+                });
+
+            modelBuilder.Entity("TMSBilling.Models.RoutePlanExternalPointSnapshot", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("ID");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActivityName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ACTIVITY_NAME");
+
+                    b.Property<string>("ActivityRawType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ACTIVITY_RAW_TYPE");
+
+                    b.Property<decimal?>("ActualDistance")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("ACTUAL_DISTANCE");
+
+                    b.Property<int?>("ActualSequence")
+                        .HasColumnType("int")
+                        .HasColumnName("ACTUAL_SEQUENCE");
+
+                    b.Property<string>("ActualServiceTime")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ACTUAL_SERVICE_TIME");
+
+                    b.Property<DateTimeOffset?>("ActualTimeArrival")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ACTUAL_TIME_ARRIVAL");
+
+                    b.Property<DateTimeOffset?>("ActualTimeDeparture")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("ACTUAL_TIME_DEPARTURE");
+
+                    b.Property<string>("AddressFullName")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("ADDRESS_FULL_NAME");
+
+                    b.Property<string>("AddressId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("ADDRESS_ID");
+
+                    b.Property<string>("AddressName")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)")
+                        .HasColumnName("ADDRESS_NAME");
+
+                    b.Property<string>("AddressType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ADDRESS_TYPE");
+
+                    b.Property<decimal?>("EstimatedDistance")
+                        .HasColumnType("decimal(18,2)")
+                        .HasColumnName("ESTIMATED_DISTANCE");
+
+                    b.Property<string>("EstimatedDuration")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("ESTIMATED_DURATION");
+
+                    b.Property<long>("ExternalHeaderId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("EXTERNAL_HEADER_ID");
+
+                    b.Property<string>("ExternalPointId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("EXTERNAL_POINT_ID");
+
+                    b.Property<string>("ExternalType")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("EXTERNAL_TYPE");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("FETCHED_AT");
+
+                    b.Property<int?>("GeofenceRadius")
+                        .HasColumnType("int")
+                        .HasColumnName("GEOFENCE_RADIUS");
+
+                    b.Property<string>("GeolocationType")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)")
+                        .HasColumnName("GEOLOCATION_TYPE");
+
+                    b.Property<bool?>("IsTargetTimeExists")
+                        .HasColumnType("bit")
+                        .HasColumnName("IS_TARGET_TIME_EXISTS");
+
+                    b.Property<bool?>("IsTargetTimeReasonable")
+                        .HasColumnType("bit")
+                        .HasColumnName("IS_TARGET_TIME_REASONABLE");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("float")
+                        .HasColumnName("LATITUDE");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("float")
+                        .HasColumnName("LONGITUDE");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("NOTE");
+
+                    b.Property<int>("PlanSequence")
+                        .HasColumnType("int")
+                        .HasColumnName("PLAN_SEQUENCE");
+
+                    b.Property<string>("ResponseJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("RESPONSE_JSON");
+
+                    b.Property<int>("RoutePlanStopId")
+                        .HasColumnType("int")
+                        .HasColumnName("ROUTE_PLAN_STOP_ID");
+
+                    b.Property<string>("ServiceTime")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("SERVICE_TIME");
+
+                    b.Property<string>("StatusBackgroundColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("STATUS_BACKGROUND_COLOR");
+
+                    b.Property<string>("StatusForegroundColor")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("STATUS_FOREGROUND_COLOR");
+
+                    b.Property<string>("StatusName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("STATUS_NAME");
+
+                    b.Property<string>("StatusRawType")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .HasColumnName("STATUS_RAW_TYPE");
+
+                    b.Property<DateTimeOffset?>("TargetTimeArrival")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("TARGET_TIME_ARRIVAL");
+
+                    b.Property<DateTimeOffset?>("TargetTimeDeparture")
+                        .HasColumnType("datetimeoffset")
+                        .HasColumnName("TARGET_TIME_DEPARTURE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalHeaderId");
+
+                    b.HasIndex("ExternalPointId");
+
+                    b.HasIndex("RoutePlanStopId")
+                        .IsUnique();
+
+                    b.ToTable("TRC_ROUTE_PLAN_EXTERNAL_POINTS");
+                });
+
             modelBuilder.Entity("TMSBilling.Models.RoutePlanHeader", b =>
                 {
                     b.Property<int>("Id")
@@ -5969,6 +6265,36 @@ namespace TMSBilling.Migrations
                     b.Navigation("Route");
                 });
 
+            modelBuilder.Entity("TMSBilling.Models.RoutePlanExternalHeaderSnapshot", b =>
+                {
+                    b.HasOne("TMSBilling.Models.RoutePlanHeader", "RoutePlan")
+                        .WithOne("ExternalSnapshot")
+                        .HasForeignKey("TMSBilling.Models.RoutePlanExternalHeaderSnapshot", "RoutePlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RoutePlan");
+                });
+
+            modelBuilder.Entity("TMSBilling.Models.RoutePlanExternalPointSnapshot", b =>
+                {
+                    b.HasOne("TMSBilling.Models.RoutePlanExternalHeaderSnapshot", "ExternalHeader")
+                        .WithMany("Points")
+                        .HasForeignKey("ExternalHeaderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TMSBilling.Models.RoutePlanStop", "RoutePlanStop")
+                        .WithOne("ExternalPoint")
+                        .HasForeignKey("TMSBilling.Models.RoutePlanExternalPointSnapshot", "RoutePlanStopId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExternalHeader");
+
+                    b.Navigation("RoutePlanStop");
+                });
+
             modelBuilder.Entity("TMSBilling.Models.RoutePlanStop", b =>
                 {
                     b.HasOne("TMSBilling.Models.RoutePlanHeader", "RoutePlan")
@@ -6104,13 +6430,22 @@ namespace TMSBilling.Migrations
                     b.Navigation("UserRoles");
                 });
 
+            modelBuilder.Entity("TMSBilling.Models.RoutePlanExternalHeaderSnapshot", b =>
+                {
+                    b.Navigation("Points");
+                });
+
             modelBuilder.Entity("TMSBilling.Models.RoutePlanHeader", b =>
                 {
+                    b.Navigation("ExternalSnapshot");
+
                     b.Navigation("Stops");
                 });
 
             modelBuilder.Entity("TMSBilling.Models.RoutePlanStop", b =>
                 {
+                    b.Navigation("ExternalPoint");
+
                     b.Navigation("History");
                 });
 
