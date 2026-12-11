@@ -498,12 +498,95 @@
             </table>
         </div>
 
-        <div class="rp-table-footer d-flex justify-content-between align-items-center">
-            <span>
-                <i class="fas fa-info-circle me-1"></i>
-                Showing @((Model.Items ?? Enumerable.Empty<dynamic>()).Count()) route plan(s)
-            </span>
-            <span>Route Planning</span>
+        <div class="rp-table-footer d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span>
+                    <i class="fas fa-info-circle me-1"></i>
+                    Showing <strong>@ViewBag.FirstItem–@ViewBag.LastItem</strong>
+                    of <strong>@ViewBag.TotalItems</strong> route plan(s)
+                </span>
+                <form method="get" asp-action="Index" class="d-flex align-items-center gap-2 ms-lg-2">
+                    <input type="hidden" name="PlanNo" value="@Model.PlanNo" />
+                    <input type="hidden" name="RouteCode" value="@Model.RouteCode" />
+                    <input type="hidden" name="Status" value="@Model.Status" />
+                    <input type="hidden" name="StartDate" value="@(Model.StartDate?.ToString("yyyy-MM-dd"))" />
+                    <input type="hidden" name="EndDate" value="@(Model.EndDate?.ToString("yyyy-MM-dd"))" />
+                    <input type="hidden" name="page" value="1" />
+                    <label for="rpPageSize" class="mb-0">Rows:</label>
+                    <select id="rpPageSize" name="pageSize" class="form-select form-select-sm" style="width:75px;"
+                            onchange="this.form.submit()">
+                        @foreach (var size in new[] { 10, 25, 50, 100 })
+                        {
+                            <option value="@size" selected="@(ViewBag.PageSize == size)">@size</option>
+                        }
+                    </select>
+                </form>
+            </div>
+
+            @if ((int)ViewBag.TotalPages > 1)
+            {
+                var currentPage = (int)ViewBag.CurrentPage;
+                var totalPages = (int)ViewBag.TotalPages;
+                var startPage = Math.Max(1, currentPage - 2);
+                var endPage = Math.Min(totalPages, currentPage + 2);
+
+                <nav aria-label="Route plan pagination">
+                    <ul class="pagination pagination-sm mb-0">
+                        <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index"
+                               asp-route-PlanNo="@Model.PlanNo" asp-route-RouteCode="@Model.RouteCode"
+                               asp-route-Status="@Model.Status" asp-route-StartDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                               asp-route-EndDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
+                               asp-route-page="@(currentPage - 1)" asp-route-pageSize="@ViewBag.PageSize">Previous</a>
+                        </li>
+                        @if (startPage > 1)
+                        {
+                            <li class="page-item">
+                                <a class="page-link" asp-action="Index" asp-route-PlanNo="@Model.PlanNo"
+                                   asp-route-RouteCode="@Model.RouteCode" asp-route-Status="@Model.Status"
+                                   asp-route-StartDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                   asp-route-EndDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
+                                   asp-route-page="1" asp-route-pageSize="@ViewBag.PageSize">1</a>
+                            </li>
+                            @if (startPage > 2)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                        }
+                        @for (var p = startPage; p <= endPage; p++)
+                        {
+                            <li class="page-item @(p == currentPage ? "active" : "")">
+                                <a class="page-link" asp-action="Index" asp-route-PlanNo="@Model.PlanNo"
+                                   asp-route-RouteCode="@Model.RouteCode" asp-route-Status="@Model.Status"
+                                   asp-route-StartDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                   asp-route-EndDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
+                                   asp-route-page="@p" asp-route-pageSize="@ViewBag.PageSize">@p</a>
+                            </li>
+                        }
+                        @if (endPage < totalPages)
+                        {
+                            @if (endPage < totalPages - 1)
+                            {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            <li class="page-item">
+                                <a class="page-link" asp-action="Index" asp-route-PlanNo="@Model.PlanNo"
+                                   asp-route-RouteCode="@Model.RouteCode" asp-route-Status="@Model.Status"
+                                   asp-route-StartDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                                   asp-route-EndDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
+                                   asp-route-page="@totalPages" asp-route-pageSize="@ViewBag.PageSize">@totalPages</a>
+                            </li>
+                        }
+                        <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                            <a class="page-link" asp-action="Index" asp-route-PlanNo="@Model.PlanNo"
+                               asp-route-RouteCode="@Model.RouteCode" asp-route-Status="@Model.Status"
+                               asp-route-StartDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
+                               asp-route-EndDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
+                               asp-route-page="@(currentPage + 1)" asp-route-pageSize="@ViewBag.PageSize">Next</a>
+                        </li>
+                    </ul>
+                </nav>
+            }
         </div>
     </div>
 

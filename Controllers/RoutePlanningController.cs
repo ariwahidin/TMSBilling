@@ -50,8 +50,18 @@ namespace TMSBilling.Controllers
         // INDEX
         // =========================================================
         [HttpGet]
-        public async Task<IActionResult> Index(RoutePlanIndexViewModel filter)
+        public async Task<IActionResult> Index(
+            RoutePlanIndexViewModel filter,
+            int page = 1,
+            int pageSize = 25)
         {
+            // Keep pagination predictable and prevent excessively large page requests.
+            var allowedPageSizes = new[] { 10, 25, 50, 100 };
+            if (!allowedPageSizes.Contains(pageSize))
+                pageSize = 25;
+            if (page < 1)
+                page = 1;
+
             var query = _context.RoutePlans
                 .AsNoTracking()
                 .Include(x => x.Stops)
@@ -70,9 +80,7 @@ namespace TMSBilling.Controllers
             }
 
             if (!string.IsNullOrWhiteSpace(filter.Status))
-            {
                 query = query.Where(x => x.Status == filter.Status);
-            }
 
             if (filter.StartDate.HasValue)
             {
@@ -86,11 +94,25 @@ namespace TMSBilling.Controllers
                 query = query.Where(x => x.PlanDate < endDate);
             }
 
+            // Count after filters so every matching record is reachable across pages.
+            var totalItems = await query.CountAsync();
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalItems / (double)pageSize));
+            if (page > totalPages)
+                page = totalPages;
+
             filter.Items = await query
                 .OrderByDescending(x => x.PlanDate)
                 .ThenByDescending(x => x.Id)
-                .Take(500)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
                 .ToListAsync();
+
+            ViewBag.CurrentPage = page;
+            ViewBag.PageSize = pageSize;
+            ViewBag.TotalItems = totalItems;
+            ViewBag.TotalPages = totalPages;
+            ViewBag.FirstItem = totalItems == 0 ? 0 : ((page - 1) * pageSize) + 1;
+            ViewBag.LastItem = Math.Min(page * pageSize, totalItems);
 
             return View(filter);
         }
