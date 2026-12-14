@@ -41,9 +41,9 @@ namespace TMSBilling.Controllers
         private readonly IIntegrationDispatcher _integrationDispatcher;
         private readonly IMailReportService _mailer;
 
-        public JobController(AppDbContext context, 
-            SelectListService selectList, 
-            ApiService apiService, 
+        public JobController(AppDbContext context,
+            SelectListService selectList,
+            ApiService apiService,
             IConfiguration configuration,
             SyncronizeWithMcEasy sync,
             IEmailService emailService,
@@ -457,7 +457,8 @@ namespace TMSBilling.Controllers
             {
 
                 var jobHeader = _context.JobHeaders.FirstOrDefault(or => or.jobid == jobid);
-                if (jobHeader == null) {
+                if (jobHeader == null)
+                {
                     return View(vm);
                 }
 
@@ -488,7 +489,7 @@ namespace TMSBilling.Controllers
             {
                 DateTime parsedDate = DateTime.ParseExact(date, "yyyy-MM-dd", null);
 
-                Console.WriteLine("deliv_date "+ date);
+                Console.WriteLine("deliv_date " + date);
                 Console.WriteLine("jobId " + jobid);
 
                 var query = _context.Orders.AsQueryable();
@@ -576,8 +577,9 @@ namespace TMSBilling.Controllers
             //    });
             //}
 
-            var customerGroup = await _context.CustomerGroups.FirstOrDefaultAsync( c => c.SUB_CODE == Header.cust_group);
-            if (customerGroup == null) {
+            var customerGroup = await _context.CustomerGroups.FirstOrDefaultAsync(c => c.SUB_CODE == Header.cust_group);
+            if (customerGroup == null)
+            {
                 return Json(new { success = true, message = "Customer group not found!" });
             }
 
@@ -609,14 +611,13 @@ namespace TMSBilling.Controllers
                 var run = await RunSaveWithApi(Header, Details, jobid);
                 if (!run.ok) return BadRequest(new { success = false, message = run.message });
 
-                //if (customerGroup.MAIN_CUST == "BOSCH" && isIntercity)
                 if (customerGroup.MAIN_CUST == "BOSCH")
                 {
                     Console.WriteLine("MASUK INTEGRASI " + jobid);
                     var hasActiveIntegration = await _context.Integrations
                         .AnyAsync(i => i.EventKey == "spk_bosch_created" && i.IsActive == true);
                     var jobHeader = await _context.JobHeaders.FirstOrDefaultAsync(jo => jo.jobid == run.jobid);
-                    if (jobHeader != null && hasActiveIntegration &&(jobHeader.job_in_plan == false || jobHeader.job_plan_time == null))
+                    if (jobHeader != null && hasActiveIntegration && (jobHeader.job_in_plan == false || jobHeader.job_plan_time == null))
                     {
                         jobHeader.update_user = userId;
                         jobHeader.job_in_plan = true;
@@ -875,7 +876,7 @@ namespace TMSBilling.Controllers
                 if (!ok3)
                 {
                     return (false, "Gagal kirim ke API Do Transition Fleet Task!", null);
-                }  
+                }
 
             }
 
@@ -1276,7 +1277,7 @@ namespace TMSBilling.Controllers
                     jobHeader.update_user = HttpContext.Session.GetString("username") ?? "System";
                     jobHeader.update_date = DateTime.Now;
 
-                    
+
                     _context.JobHeaders.Update(jobHeader);
 
 
@@ -1354,119 +1355,119 @@ namespace TMSBilling.Controllers
             String newJobId,
             HeaderFormJob Header,
             PriceBuy CostRate)
+        {
+            var deliveryOrderIds = new List<string>();
+
+            foreach (var ordx in Details)
             {
-                var deliveryOrderIds = new List<string>();
+                var order = _context.Orders.FirstOrDefault(j => j.inv_no == ordx.inv_no);
+                if (order == null)
+                    return (false, $"Order not found for INV {ordx.inv_no}", deliveryOrderIds);
 
-                foreach (var ordx in Details)
+                if (order.mceasy_status == "Dikonfirmasi")
                 {
-                    var order = _context.Orders.FirstOrDefault(j => j.inv_no == ordx.inv_no);
-                    if (order == null)
-                        return (false, $"Order not found for INV {ordx.inv_no}", deliveryOrderIds);
-
-                    if (order.mceasy_status == "Dikonfirmasi")
-                    {
-                        order.mceasy_status = "Dijadwalkan";
-                    }
-
-                    order.order_status = 1;
-                    order.mceasy_is_upload = true;
-                    order.jobid = newJobId;
-                    order.update_user = HttpContext.Session.GetString("username") ?? "System";
-                    order.update_date = DateTime.Now;
-                    _context.Orders.Update(order);
-
-                    var customerGroup = _context.CustomerGroups
-                        .FirstOrDefault(g => g.SUB_CODE == order.sub_custid);
-
-                    if (customerGroup == null)
-                        return (false, "Customer group not found", deliveryOrderIds);
-
-                    var customer = _context.Customers
-                        .FirstOrDefault(c => c.CUST_CODE == customerGroup.CUST_CODE);
-
-                    if (customer == null)
-                        return (false, "Customer not found", deliveryOrderIds);
-
-                    if (customer.API_FLAG == 1 && !string.IsNullOrEmpty(order.mceasy_order_id))
-                        deliveryOrderIds.Add(order.mceasy_order_id);
-
-                    var SellRate = _context.PriceSells.FirstOrDefault(sr =>
-                                        sr.cust_code == customer.MAIN_CUST
-                                        && sr.origin == order.origin_id
-                                        && sr.dest == order.dest_area
-                                        && sr.truck_size == order.truck_size
-                                        && sr.serv_type == order.serv_req
-                                        && sr.serv_moda == order.moda_req
-                                        && sr.charge_uom == order.uom);
-
-                    if (SellRate == null)
-                        return (false, $"Sell rate not found for INV {order.inv_no}", deliveryOrderIds);
-
-                    var newJob = new Job
-                    {
-                        jobid = newJobId,
-                        vendorid = CostRate.sup_code,
-                        truckid = Header.truck_id,
-                        drivername = Header.driver_name,
-                        moda_req = order.moda_req,
-                        serv_req = order.serv_req,
-                        truck_size = order.truck_size,
-                        flag_ep = ordx.flag_ep,
-                        flag_rc = ordx.flag_rc,
-                        flag_ov = ordx.flag_ov,
-                        flag_cc = ordx.flag_cc,
-                        flag_diffa = ordx.flag_diffa,
-                        charge_uom_v = CostRate.charge_uom,
-                        charge_uom_c = order.uom,
-                        drop_seq = ordx.drop_seq,
-                        multidrop = (byte)(Header.multidrop == true && ordx.drop_seq == 1 ? 1 : 0),
-                        flag_charge = (byte)(Header.multidrop == true && ordx.drop_seq == 1 ? 1 : 0),
-                        multitrip = (byte)(Header.multitrip == true ? 1 : 0),
-                        ritase_seq = Header.ritase_seq,
-                        job_type = Header.job_type,
-
-                        charge_uom = CostRate.charge_uom,
-                        inv_no = order.inv_no,
-                        origin_id = order.origin_id,
-                        dest_id = order.dest_area,
-                        dvdate = Header.dvdate,
-
-                        PriceBuyId = CostRate.id_seq,
-                        buy1 = CostRate.buy1,
-                        buy2 = CostRate.buy2,
-                        buy3 = CostRate.buy3,
-                        buy_ov = CostRate.buy_ovnight,
-                        buy_cc = CostRate.buy_cancel,
-                        buy_rc = CostRate.buy_ret_cargo,
-                        buy_ep = CostRate.buy_ret_empt,
-                        buy_diffa = CostRate.buy_diff_area,
-                        buy_trip2 = CostRate.buytrip2,
-                        buy_trip3 = CostRate.buytrip3,
-
-                        cust_ori = order.sub_custid,
-
-                        PriceSellId = SellRate.id_seq,
-                        sell1 = SellRate.sell1,
-                        sell2 = SellRate.sell2,
-                        sell3 = SellRate.sell3,
-                        sell_trip2 = SellRate.selltrip2,
-                        sell_trip3 = SellRate.selltrip3,
-                        sell_diffa = SellRate.sell_diff_area,
-                        sell_ep = SellRate.sell_ret_empty,
-                        sell_rc = SellRate.sell_ret_cargo,
-                        sell_ov = SellRate.sell_ovnight,
-                        sell_cc = SellRate.sell_cancel,
-
-                        entry_user = HttpContext.Session.GetString("username") ?? "System",
-                        entry_date = DateTime.Now,
-                        update_user = HttpContext.Session.GetString("username") ?? "System",
-                        update_date = DateTime.Now
-                    };
-
-                    _context.Jobs.Add(newJob);
+                    order.mceasy_status = "Dijadwalkan";
                 }
 
-                return (true, "OK", deliveryOrderIds);
+                order.order_status = 1;
+                order.mceasy_is_upload = true;
+                order.jobid = newJobId;
+                order.update_user = HttpContext.Session.GetString("username") ?? "System";
+                order.update_date = DateTime.Now;
+                _context.Orders.Update(order);
+
+                var customerGroup = _context.CustomerGroups
+                    .FirstOrDefault(g => g.SUB_CODE == order.sub_custid);
+
+                if (customerGroup == null)
+                    return (false, "Customer group not found", deliveryOrderIds);
+
+                var customer = _context.Customers
+                    .FirstOrDefault(c => c.CUST_CODE == customerGroup.CUST_CODE);
+
+                if (customer == null)
+                    return (false, "Customer not found", deliveryOrderIds);
+
+                if (customer.API_FLAG == 1 && !string.IsNullOrEmpty(order.mceasy_order_id))
+                    deliveryOrderIds.Add(order.mceasy_order_id);
+
+                var SellRate = _context.PriceSells.FirstOrDefault(sr =>
+                                    sr.cust_code == customer.MAIN_CUST
+                                    && sr.origin == order.origin_id
+                                    && sr.dest == order.dest_area
+                                    && sr.truck_size == order.truck_size
+                                    && sr.serv_type == order.serv_req
+                                    && sr.serv_moda == order.moda_req
+                                    && sr.charge_uom == order.uom);
+
+                if (SellRate == null)
+                    return (false, $"Sell rate not found for INV {order.inv_no}", deliveryOrderIds);
+
+                var newJob = new Job
+                {
+                    jobid = newJobId,
+                    vendorid = CostRate.sup_code,
+                    truckid = Header.truck_id,
+                    drivername = Header.driver_name,
+                    moda_req = order.moda_req,
+                    serv_req = order.serv_req,
+                    truck_size = order.truck_size,
+                    flag_ep = ordx.flag_ep,
+                    flag_rc = ordx.flag_rc,
+                    flag_ov = ordx.flag_ov,
+                    flag_cc = ordx.flag_cc,
+                    flag_diffa = ordx.flag_diffa,
+                    charge_uom_v = CostRate.charge_uom,
+                    charge_uom_c = order.uom,
+                    drop_seq = ordx.drop_seq,
+                    multidrop = (byte)(Header.multidrop == true && ordx.drop_seq == 1 ? 1 : 0),
+                    flag_charge = (byte)(Header.multidrop == true && ordx.drop_seq == 1 ? 1 : 0),
+                    multitrip = (byte)(Header.multitrip == true ? 1 : 0),
+                    ritase_seq = Header.ritase_seq,
+                    job_type = Header.job_type,
+
+                    charge_uom = CostRate.charge_uom,
+                    inv_no = order.inv_no,
+                    origin_id = order.origin_id,
+                    dest_id = order.dest_area,
+                    dvdate = Header.dvdate,
+
+                    PriceBuyId = CostRate.id_seq,
+                    buy1 = CostRate.buy1,
+                    buy2 = CostRate.buy2,
+                    buy3 = CostRate.buy3,
+                    buy_ov = CostRate.buy_ovnight,
+                    buy_cc = CostRate.buy_cancel,
+                    buy_rc = CostRate.buy_ret_cargo,
+                    buy_ep = CostRate.buy_ret_empt,
+                    buy_diffa = CostRate.buy_diff_area,
+                    buy_trip2 = CostRate.buytrip2,
+                    buy_trip3 = CostRate.buytrip3,
+
+                    cust_ori = order.sub_custid,
+
+                    PriceSellId = SellRate.id_seq,
+                    sell1 = SellRate.sell1,
+                    sell2 = SellRate.sell2,
+                    sell3 = SellRate.sell3,
+                    sell_trip2 = SellRate.selltrip2,
+                    sell_trip3 = SellRate.selltrip3,
+                    sell_diffa = SellRate.sell_diff_area,
+                    sell_ep = SellRate.sell_ret_empty,
+                    sell_rc = SellRate.sell_ret_cargo,
+                    sell_ov = SellRate.sell_ovnight,
+                    sell_cc = SellRate.sell_cancel,
+
+                    entry_user = HttpContext.Session.GetString("username") ?? "System",
+                    entry_date = DateTime.Now,
+                    update_user = HttpContext.Session.GetString("username") ?? "System",
+                    update_date = DateTime.Now
+                };
+
+                _context.Jobs.Add(newJob);
+            }
+
+            return (true, "OK", deliveryOrderIds);
         }
 
 
@@ -1505,7 +1506,8 @@ namespace TMSBilling.Controllers
                     (string.IsNullOrEmpty(chargeUom) || v.charge_uom == chargeUom)
                 )
                 .OrderBy(v => v.buy1)
-                .Select(v => new {
+                .Select(v => new
+                {
                     vendor_code = v.sup_code,
                     vendor_name = v.sup_code,
                     origin = v.origin,
@@ -1522,7 +1524,7 @@ namespace TMSBilling.Controllers
             if (vendors.Any())
             {
                 return Ok(new { success = true, data = vendors });
-            } 
+            }
 
             return BadRequest(new { success = false, data = new List<object>(), message = "Vendor not found!" });
         }
@@ -1539,7 +1541,8 @@ namespace TMSBilling.Controllers
                     v.vehicle_active == 1 &&
                     v.sup_code == supCode
                 )
-                .Select(v => new {
+                .Select(v => new
+                {
                     DriverName = v.vehicle_driver,
                     TruckId = v.vehicle_no
                 })
@@ -1926,7 +1929,8 @@ namespace TMSBilling.Controllers
             // ===== HEADER =====
             var headers = _context.JobHeaders
                 .Where(h => orderIdList.Contains(h.id_seq))
-                .Select(h => new {
+                .Select(h => new
+                {
                     h.jobid,
                     h.deliv_date,
                     h.origin,
@@ -2028,7 +2032,8 @@ namespace TMSBilling.Controllers
             // ===== HEADER =====
             var headers = _context.JobHeaders
                 .Where(h => orderIdList.Contains(h.id_seq))
-                .Select(h => new {
+                .Select(h => new
+                {
                     h.jobid,
                     h.deliv_date,
                     h.origin,
@@ -2084,7 +2089,8 @@ namespace TMSBilling.Controllers
                  pod.pod_remark
              }).ToList()
              .GroupBy(x => new { x.cnee_code, x.outorigin_date })
-             .Select(y => new {
+             .Select(y => new
+             {
                  jobid = y.First().jobid,
                  cnee_code = y.First().cnee_code,
                  outorigin_date = y.First().outorigin_date,
@@ -2111,23 +2117,275 @@ namespace TMSBilling.Controllers
             return View("JobPodByCnee");
         }
 
+        //[HttpPost]
+        //public IActionResult SavePod([FromBody] List<JobPOD> data)
+        //{
+        //    if (data == null || data.Count == 0)
+        //        return Json(new { success = false, message = "Data kosong" });
+
+        //    var username = HttpContext.Session.GetString("username") ?? "System";
+
+        //    foreach (var item in data)
+        //    {
+        //        // 🔎 CEK APAKAH DATA SUDAH ADA (UNTUK EDIT)
+        //        var existing = _context.JobPODs
+        //            .FirstOrDefault(x => x.jobid == item.jobid && x.inv_no == item.inv_no);
+
+        //        if (existing != null)
+        //        {
+        //            // ===== UPDATE =====
+        //            existing.no_cn = item.no_cn;
+        //            existing.outorigin_date = item.outorigin_date;
+        //            existing.outorigin_time = item.outorigin_time;
+        //            existing.arriv_date = item.arriv_date;
+        //            existing.arriv_time = item.arriv_time;
+        //            existing.unloading_date = item.unloading_date;
+        //            existing.arriv_pic = item.arriv_pic;
+        //            existing.pod_ret_date = item.pod_ret_date;
+        //            existing.pod_ret_time = item.pod_ret_time;
+        //            existing.pod_ret_pic = item.pod_ret_pic;
+        //            existing.pod_send_date = item.pod_send_date;
+        //            existing.pod_send_time = item.pod_send_time;
+        //            existing.pod_send_pic = item.pod_send_pic;
+        //            existing.pod_status = item.pod_status;
+        //            existing.spd_no = item.spd_no;
+        //            existing.pod_remark = item.pod_remark;
+        //            existing.failure_id = item.failure_id;
+        //            existing.failure_type_id = item.failure_type_id;
+        //            existing.epod_date = item.epod_date;
+
+        //            existing.update_user = username;
+        //            existing.update_date = DateTime.Now;
+        //            existing.input_method = "BY_ORDER";
+        //        }
+        //        else
+        //        {
+        //            // ===== INSERT =====
+        //            var model = new JobPOD
+        //            {
+        //                jobid = item.jobid,
+        //                inv_no = item.inv_no,
+        //                no_cn = item.no_cn,
+        //                outorigin_date = item.outorigin_date,
+        //                outorigin_time = item.outorigin_time,
+        //                unloading_date = item.unloading_date,
+
+        //                arriv_date = item.arriv_date,
+        //                arriv_time = item.arriv_time,
+        //                arriv_pic = item.arriv_pic,
+        //                pod_ret_date = item.pod_ret_date,
+        //                pod_ret_time = item.pod_ret_time,
+        //                pod_ret_pic = item.pod_ret_pic,
+        //                pod_send_date = item.pod_send_date,
+        //                pod_send_time = item.pod_send_time,
+        //                pod_send_pic = item.pod_send_pic,
+        //                pod_status = item.pod_status,
+        //                spd_no = item.spd_no,
+        //                pod_remark = item.pod_remark,
+        //                failure_id = item.failure_id,
+        //                failure_type_id = item.failure_type_id,
+        //                epod_date = item.epod_date,
+        //                entry_user = username,
+        //                entry_date = DateTime.Now,
+        //                input_method = "BY_ORDER"
+        //            };
+
+        //            _context.JobPODs.Add(model);
+        //        }
+        //    }
+
+        //    _context.SaveChanges();
+
+        //    return Json(new { success = true });
+        //}
+
+        //[HttpPost]
+        //public IActionResult SavePodByCnee([FromBody] List<JobPOD> data)
+        //{
+        //    if (data == null || data.Count == 0)
+        //        return Json(new { success = false, message = "Data kosong" });
+
+        //    var username = HttpContext.Session.GetString("username") ?? "System";
+
+        //    // 1. Group input by cnee_code
+        //    var groupedByCnee = data.GroupBy(x => x.cnee_code);
+
+        //    foreach (var cneeGroup in groupedByCnee)
+        //    {
+        //        var cneeCode = cneeGroup.Key;
+        //        var podData = cneeGroup.First(); // data POD yang akan di-apply ke semua inv
+
+        //        // 2. Cari semua inv_no yang punya cnee_code ini di Orders
+        //        var invNos = _context.Orders
+        //            .Where(o => o.cnee_code == cneeCode)
+        //            .Select(o => o.inv_no)
+        //            .ToList();
+
+        //        // Ambil semua jobid dari payload untuk cnee ini
+        //        var jobIdsInPayload = cneeGroup.Select(x => x.jobid).ToList();
+
+        //        // 3. Loop per inv_no, insert/update JobPOD
+        //        foreach (var inv_no in invNos)
+        //        {
+
+        //            // Ambil semua job yang match inv_no DAN jobid ada di payload
+        //            var jobs = _context.Jobs
+        //                .Where(j => j.inv_no == inv_no && jobIdsInPayload.Contains(j.jobid))
+        //                .ToList();
+
+        //            foreach (var job in jobs)
+        //            {
+        //                var existing = _context.JobPODs
+        //                    .FirstOrDefault(x => x.jobid == job.jobid && x.inv_no == job.inv_no);
+
+        //                if (existing != null)
+        //                {
+        //                    // UPDATE
+        //                    existing.outorigin_date = podData.outorigin_date;
+        //                    existing.outorigin_time = podData.outorigin_time;
+        //                    existing.unloading_date = podData.unloading_date;
+        //                    existing.arriv_date = podData.arriv_date;
+        //                    existing.arriv_time = podData.arriv_time;
+        //                    existing.arriv_pic = podData.arriv_pic;
+        //                    existing.pod_ret_date = podData.pod_ret_date;
+
+        //                    existing.pod_ret_time = podData.pod_ret_time;
+        //                    existing.pod_ret_pic = podData.pod_ret_pic;
+        //                    existing.pod_send_date = podData.pod_send_date;
+        //                    existing.pod_send_time = podData.pod_send_time;
+        //                    existing.pod_send_pic = podData.pod_send_pic;
+        //                    existing.pod_status = podData.pod_status;
+        //                    existing.spd_no = podData.spd_no;
+        //                    existing.pod_remark = podData.pod_remark;
+        //                    existing.update_user = username;
+        //                    existing.update_date = DateTime.Now;
+        //                }
+        //                else
+        //                {
+        //                    // INSERT
+        //                    var model = new JobPOD
+        //                    {
+        //                        jobid = job.jobid,
+        //                        inv_no = job.inv_no,
+        //                        unloading_date = podData.unloading_date,
+        //                        outorigin_date = podData.outorigin_date,
+        //                        outorigin_time = podData.outorigin_time,
+        //                        arriv_date = podData.arriv_date,
+        //                        arriv_time = podData.arriv_time,
+        //                        arriv_pic = podData.arriv_pic,
+        //                        pod_ret_date = podData.pod_ret_date,
+        //                        pod_ret_time = podData.pod_ret_time,
+        //                        pod_ret_pic = podData.pod_ret_pic,
+        //                        pod_send_date = podData.pod_send_date,
+        //                        pod_send_time = podData.pod_send_time,
+        //                        pod_send_pic = podData.pod_send_pic,
+        //                        pod_status = podData.pod_status,
+        //                        spd_no = podData.spd_no,
+        //                        pod_remark = podData.pod_remark,
+        //                        entry_user = username,
+        //                        entry_date = DateTime.Now
+        //                    };
+        //                    _context.JobPODs.Add(model);
+        //                }
+        //            }
+
+        //            // Cari jobid dari Jobs
+        //            //var job = _context.Jobs
+        //            //    .FirstOrDefault(j => j.inv_no == inv_no);
+
+        //            // Cari job yang inv_no-nya match DAN jobid-nya ada di payload
+        //            //var job = _context.Jobs
+        //            //    .FirstOrDefault(j => j.inv_no == inv_no && jobIdsInPayload.Contains(j.jobid));
+
+        //            //if (job == null) continue;
+
+        //            //var existing = _context.JobPODs
+        //            //    .FirstOrDefault(x => x.jobid == job.jobid && x.inv_no == inv_no);
+
+        //            //if (existing != null)
+        //            //{
+        //            //    // ===== UPDATE =====
+        //            //    existing.outorigin_date = podData.outorigin_date;
+        //            //    existing.outorigin_time = podData.outorigin_time;
+        //            //    existing.arriv_date = podData.arriv_date;
+        //            //    existing.arriv_time = podData.arriv_time;
+        //            //    existing.arriv_pic = podData.arriv_pic;
+        //            //    existing.pod_ret_date = podData.pod_ret_date;
+        //            //    existing.pod_ret_time = podData.pod_ret_time;
+        //            //    existing.pod_ret_pic = podData.pod_ret_pic;
+        //            //    existing.pod_send_date = podData.pod_send_date;
+        //            //    existing.pod_send_time = podData.pod_send_time;
+        //            //    existing.pod_send_pic = podData.pod_send_pic;
+        //            //    existing.pod_status = podData.pod_status;
+        //            //    existing.spd_no = podData.spd_no;
+        //            //    existing.pod_remark = podData.pod_remark;
+        //            //    existing.update_user = username;
+        //            //    existing.update_date = DateTime.Now;
+        //            //    existing.input_method = "BY_CNEE";
+        //            //}
+        //            //else
+        //            //{
+        //            //    // ===== INSERT =====
+        //            //    var model = new JobPOD
+        //            //    {
+        //            //        jobid = job.jobid,
+        //            //        inv_no = inv_no,
+        //            //        outorigin_date = podData.outorigin_date,
+        //            //        outorigin_time = podData.outorigin_time,
+        //            //        arriv_date = podData.arriv_date,
+        //            //        arriv_time = podData.arriv_time,
+        //            //        arriv_pic = podData.arriv_pic,
+        //            //        pod_ret_date = podData.pod_ret_date,
+        //            //        pod_ret_time = podData.pod_ret_time,
+        //            //        pod_ret_pic = podData.pod_ret_pic,
+        //            //        pod_send_date = podData.pod_send_date,
+        //            //        pod_send_time = podData.pod_send_time,
+        //            //        pod_send_pic = podData.pod_send_pic,
+        //            //        pod_status = podData.pod_status,
+        //            //        spd_no = podData.spd_no,
+        //            //        pod_remark = podData.pod_remark,
+        //            //        entry_user = username,
+        //            //        entry_date = DateTime.Now,
+        //            //        input_method = "BY_CNEE"
+        //            //    };
+        //            //    _context.JobPODs.Add(model);
+        //            //}
+        //        }
+        //    }
+
+        //    _context.SaveChanges();
+        //    return Json(new { success = true });
+        //}
+
+
+
         [HttpPost]
-        public IActionResult SavePod([FromBody] List<JobPOD> data)
+        public async Task<IActionResult> SavePod([FromBody] List<JobPOD> data)
         {
             if (data == null || data.Count == 0)
                 return Json(new { success = false, message = "Data kosong" });
 
             var username = HttpContext.Session.GetString("username") ?? "System";
 
+            // Menampung event yang benar-benar mengalami perubahan failure
+            var pendingBoschEvents = new Dictionary<
+                (string JobId, string InvNo),
+                (int? FailureId, DateTime? FailureTime)
+            >();
+
             foreach (var item in data)
             {
-                // 🔎 CEK APAKAH DATA SUDAH ADA (UNTUK EDIT)
-                var existing = _context.JobPODs
-                    .FirstOrDefault(x => x.jobid == item.jobid && x.inv_no == item.inv_no);
+                var existing = await _context.JobPODs
+                    .FirstOrDefaultAsync(x =>
+                        x.jobid == item.jobid &&
+                        x.inv_no == item.inv_no);
 
                 if (existing != null)
                 {
-                    // ===== UPDATE =====
+                    // DETEKSI PERUBAHAN FAILURE
+                    bool failureChanged = existing.failure_id != item.failure_id;
+
+                    // UPDATE POD
                     existing.no_cn = item.no_cn;
                     existing.outorigin_date = item.outorigin_date;
                     existing.outorigin_time = item.outorigin_time;
@@ -2144,9 +2402,31 @@ namespace TMSBilling.Controllers
                     existing.pod_status = item.pod_status;
                     existing.spd_no = item.spd_no;
                     existing.pod_remark = item.pod_remark;
-                    existing.failure_id = item.failure_id;
-                    existing.failure_type_id = item.failure_type_id;
                     existing.epod_date = item.epod_date;
+
+                    existing.failure_type_id = item.failure_type_id;
+
+                    // FAILURE BERUBAH
+                    if (failureChanged)
+                    {
+                        existing.failure_id = item.failure_id;
+
+                        existing.failure_time = item.failure_id.HasValue
+                            ? DateTime.Now
+                            : null;
+
+                        // Dispatch hanya jika failure baru terisi
+                        if (item.failure_id.HasValue &&
+                            !string.IsNullOrWhiteSpace(item.inv_no))
+                        {
+                            pendingBoschEvents[
+                                (item.jobid, item.inv_no)
+                            ] = (
+                                existing.failure_id,
+                                existing.failure_time
+                            );
+                        }
+                    }
 
                     existing.update_user = username;
                     existing.update_date = DateTime.Now;
@@ -2154,7 +2434,7 @@ namespace TMSBilling.Controllers
                 }
                 else
                 {
-                    // ===== INSERT =====
+                    // INSERT
                     var model = new JobPOD
                     {
                         jobid = item.jobid,
@@ -2163,7 +2443,6 @@ namespace TMSBilling.Controllers
                         outorigin_date = item.outorigin_date,
                         outorigin_time = item.outorigin_time,
                         unloading_date = item.unloading_date,
-
                         arriv_date = item.arriv_date,
                         arriv_time = item.arriv_time,
                         arriv_pic = item.arriv_pic,
@@ -2176,8 +2455,15 @@ namespace TMSBilling.Controllers
                         pod_status = item.pod_status,
                         spd_no = item.spd_no,
                         pod_remark = item.pod_remark,
+
                         failure_id = item.failure_id,
                         failure_type_id = item.failure_type_id,
+
+                        // SET FAILURE TIME
+                        failure_time = item.failure_id.HasValue
+                            ? DateTime.Now
+                            : null,
+
                         epod_date = item.epod_date,
                         entry_user = username,
                         entry_date = DateTime.Now,
@@ -2185,56 +2471,103 @@ namespace TMSBilling.Controllers
                     };
 
                     _context.JobPODs.Add(model);
+
+                    // INSERT dengan failure dianggap perubahan dari NULL
+                    if (model.failure_id.HasValue &&
+                        !string.IsNullOrWhiteSpace(model.inv_no))
+                    {
+                        pendingBoschEvents[
+                            (model.jobid, model.inv_no)
+                        ] = (
+                            model.failure_id,
+                            model.failure_time
+                        );
+                    }
                 }
             }
 
-            _context.SaveChanges();
+            // SIMPAN SELURUH POD TERLEBIH DAHULU
+            await _context.SaveChangesAsync();
+
+            // DISPATCH BOSCH EVENT
+            foreach (var pending in pendingBoschEvents)
+            {
+                await DispatchBoschFailureAsync(
+                    pending.Key.JobId,
+                    pending.Key.InvNo,
+                    pending.Value.FailureId,
+                    pending.Value.FailureTime,
+                    username);
+            }
 
             return Json(new { success = true });
         }
 
+
+
         [HttpPost]
-        public IActionResult SavePodByCnee([FromBody] List<JobPOD> data)
+        public async Task<IActionResult> SavePodByCnee([FromBody] List<JobPOD> data)
         {
             if (data == null || data.Count == 0)
                 return Json(new { success = false, message = "Data kosong" });
 
             var username = HttpContext.Session.GetString("username") ?? "System";
 
-            // 1. Group input by cnee_code
+            // Menampung event per jobid + inv_no
+            var pendingBoschEvents = new Dictionary<
+                (string JobId, string InvNo),
+                (int? FailureId, DateTime? FailureTime)
+            >();
+
+            // GROUP BY CNEE
             var groupedByCnee = data.GroupBy(x => x.cnee_code);
 
             foreach (var cneeGroup in groupedByCnee)
             {
                 var cneeCode = cneeGroup.Key;
-                var podData = cneeGroup.First(); // data POD yang akan di-apply ke semua inv
 
-                // 2. Cari semua inv_no yang punya cnee_code ini di Orders
-                var invNos = _context.Orders
+                // Data POD yang diterapkan ke semua invoice
+                var podData = cneeGroup.First();
+
+                // Cari semua invoice milik customer
+                var orders = await _context.Orders
                     .Where(o => o.cnee_code == cneeCode)
+                    .ToListAsync();
+
+                var invNos = orders
                     .Select(o => o.inv_no)
+                    .Distinct()
                     .ToList();
 
-                // Ambil semua jobid dari payload untuk cnee ini
-                var jobIdsInPayload = cneeGroup.Select(x => x.jobid).ToList();
+                // Ambil jobid dari payload
+                var jobIdsInPayload = cneeGroup
+                    .Select(x => x.jobid)
+                    .Distinct()
+                    .ToList();
 
-                // 3. Loop per inv_no, insert/update JobPOD
-                foreach (var inv_no in invNos)
+                // LOOP PER INVOICE
+                foreach (var invNo in invNos)
                 {
-
-                    // Ambil semua job yang match inv_no DAN jobid ada di payload
-                    var jobs = _context.Jobs
-                        .Where(j => j.inv_no == inv_no && jobIdsInPayload.Contains(j.jobid))
-                        .ToList();
+                    var jobs = await _context.Jobs
+                        .Where(j =>
+                            j.inv_no == invNo &&
+                            jobIdsInPayload.Contains(j.jobid))
+                        .ToListAsync();
 
                     foreach (var job in jobs)
                     {
-                        var existing = _context.JobPODs
-                            .FirstOrDefault(x => x.jobid == job.jobid && x.inv_no == job.inv_no);
+                        var existing = await _context.JobPODs
+                            .FirstOrDefaultAsync(x =>
+                                x.jobid == job.jobid &&
+                                x.inv_no == job.inv_no);
 
                         if (existing != null)
                         {
-                            // UPDATE
+                            // DETEKSI PERUBAHAN FAILURE
+                            bool failureChanged =
+                                existing.failure_id != podData.failure_id;
+
+                            // UPDATE POD
                             existing.outorigin_date = podData.outorigin_date;
                             existing.outorigin_time = podData.outorigin_time;
                             existing.unloading_date = podData.unloading_date;
@@ -2242,7 +2575,6 @@ namespace TMSBilling.Controllers
                             existing.arriv_time = podData.arriv_time;
                             existing.arriv_pic = podData.arriv_pic;
                             existing.pod_ret_date = podData.pod_ret_date;
-
                             existing.pod_ret_time = podData.pod_ret_time;
                             existing.pod_ret_pic = podData.pod_ret_pic;
                             existing.pod_send_date = podData.pod_send_date;
@@ -2251,6 +2583,31 @@ namespace TMSBilling.Controllers
                             existing.pod_status = podData.pod_status;
                             existing.spd_no = podData.spd_no;
                             existing.pod_remark = podData.pod_remark;
+
+                            existing.failure_type_id = podData.failure_type_id;
+
+                            // FAILURE BERUBAH
+                            if (failureChanged)
+                            {
+                                existing.failure_id = podData.failure_id;
+
+                                existing.failure_time = podData.failure_id.HasValue
+                                    ? DateTime.Now
+                                    : null;
+
+                                // Dispatch hanya jika failure baru terisi
+                                if (podData.failure_id.HasValue &&
+                                    !string.IsNullOrWhiteSpace(job.inv_no))
+                                {
+                                    pendingBoschEvents[
+                                        (job.jobid, job.inv_no)
+                                    ] = (
+                                        existing.failure_id,
+                                        existing.failure_time
+                                    );
+                                }
+                            }
+
                             existing.update_user = username;
                             existing.update_date = DateTime.Now;
                         }
@@ -2261,6 +2618,7 @@ namespace TMSBilling.Controllers
                             {
                                 jobid = job.jobid,
                                 inv_no = job.inv_no,
+
                                 unloading_date = podData.unloading_date,
                                 outorigin_date = podData.outorigin_date,
                                 outorigin_time = podData.outorigin_time,
@@ -2276,80 +2634,54 @@ namespace TMSBilling.Controllers
                                 pod_status = podData.pod_status,
                                 spd_no = podData.spd_no,
                                 pod_remark = podData.pod_remark,
+
+                                failure_id = podData.failure_id,
+                                failure_type_id = podData.failure_type_id,
+
+                                // SET FAILURE TIME
+                                failure_time = podData.failure_id.HasValue
+                                    ? DateTime.Now
+                                    : null,
+
                                 entry_user = username,
                                 entry_date = DateTime.Now
                             };
+
                             _context.JobPODs.Add(model);
+
+                            // INSERT dengan failure dianggap perubahan dari NULL
+                            if (model.failure_id.HasValue &&
+                                !string.IsNullOrWhiteSpace(model.inv_no))
+                            {
+                                pendingBoschEvents[
+                                    (model.jobid, model.inv_no)
+                                ] = (
+                                    model.failure_id,
+                                    model.failure_time
+                                );
+                            }
                         }
                     }
-
-                    // Cari jobid dari Jobs
-                    //var job = _context.Jobs
-                    //    .FirstOrDefault(j => j.inv_no == inv_no);
-
-                    // Cari job yang inv_no-nya match DAN jobid-nya ada di payload
-                    //var job = _context.Jobs
-                    //    .FirstOrDefault(j => j.inv_no == inv_no && jobIdsInPayload.Contains(j.jobid));
-
-                    //if (job == null) continue;
-
-                    //var existing = _context.JobPODs
-                    //    .FirstOrDefault(x => x.jobid == job.jobid && x.inv_no == inv_no);
-
-                    //if (existing != null)
-                    //{
-                    //    // ===== UPDATE =====
-                    //    existing.outorigin_date = podData.outorigin_date;
-                    //    existing.outorigin_time = podData.outorigin_time;
-                    //    existing.arriv_date = podData.arriv_date;
-                    //    existing.arriv_time = podData.arriv_time;
-                    //    existing.arriv_pic = podData.arriv_pic;
-                    //    existing.pod_ret_date = podData.pod_ret_date;
-                    //    existing.pod_ret_time = podData.pod_ret_time;
-                    //    existing.pod_ret_pic = podData.pod_ret_pic;
-                    //    existing.pod_send_date = podData.pod_send_date;
-                    //    existing.pod_send_time = podData.pod_send_time;
-                    //    existing.pod_send_pic = podData.pod_send_pic;
-                    //    existing.pod_status = podData.pod_status;
-                    //    existing.spd_no = podData.spd_no;
-                    //    existing.pod_remark = podData.pod_remark;
-                    //    existing.update_user = username;
-                    //    existing.update_date = DateTime.Now;
-                    //    existing.input_method = "BY_CNEE";
-                    //}
-                    //else
-                    //{
-                    //    // ===== INSERT =====
-                    //    var model = new JobPOD
-                    //    {
-                    //        jobid = job.jobid,
-                    //        inv_no = inv_no,
-                    //        outorigin_date = podData.outorigin_date,
-                    //        outorigin_time = podData.outorigin_time,
-                    //        arriv_date = podData.arriv_date,
-                    //        arriv_time = podData.arriv_time,
-                    //        arriv_pic = podData.arriv_pic,
-                    //        pod_ret_date = podData.pod_ret_date,
-                    //        pod_ret_time = podData.pod_ret_time,
-                    //        pod_ret_pic = podData.pod_ret_pic,
-                    //        pod_send_date = podData.pod_send_date,
-                    //        pod_send_time = podData.pod_send_time,
-                    //        pod_send_pic = podData.pod_send_pic,
-                    //        pod_status = podData.pod_status,
-                    //        spd_no = podData.spd_no,
-                    //        pod_remark = podData.pod_remark,
-                    //        entry_user = username,
-                    //        entry_date = DateTime.Now,
-                    //        input_method = "BY_CNEE"
-                    //    };
-                    //    _context.JobPODs.Add(model);
-                    //}
                 }
             }
 
-            _context.SaveChanges();
+            // SIMPAN SELURUH POD
+            await _context.SaveChangesAsync();
+
+            // DISPATCH BOSCH EVENT PER JOB + INVOICE
+            foreach (var pending in pendingBoschEvents)
+            {
+                await DispatchBoschFailureAsync(
+                    pending.Key.JobId,
+                    pending.Key.InvNo,
+                    pending.Value.FailureId,
+                    pending.Value.FailureTime,
+                    username);
+            }
+
             return Json(new { success = true });
         }
+
 
         public async Task<IActionResult> PrintSPK(string jobid, bool preview = false)
         {
@@ -2451,7 +2783,7 @@ namespace TMSBilling.Controllers
 
                 }
 
-                if(jobHeader != null && !preview && custGroup?.MAIN_CUST == "BOSCH")
+                if (jobHeader != null && !preview && custGroup?.MAIN_CUST == "BOSCH")
                 {
                     // Lakukan sesuatu untuk customer BOSCH
                     await _integrationDispatcher.DispatchAsync("spk_bosch_printed", new Dictionary<string, object?>
@@ -2848,6 +3180,79 @@ namespace TMSBilling.Controllers
 
             return Json(new { success = true, data = drivers });
         }
+
+
+
+
+
+        private async Task DispatchBoschFailureAsync(
+            string jobid,
+            string invNo,
+            int? failureId,
+            DateTime? failureTime,
+            string userId)
+        {
+            if (string.IsNullOrWhiteSpace(invNo) || failureId == null)
+                return;
+
+            // 1. Cek integrasi aktif
+            var hasActiveIntegration = await _context.Integrations
+                .AnyAsync(i =>
+                    i.EventKey == "bosch_delivery_failure" &&
+                    i.IsActive == true);
+
+            if (!hasActiveIntegration)
+                return;
+
+            // 2. Cari order berdasarkan invoice
+            var order = await _context.Orders
+                .FirstOrDefaultAsync(o => o.inv_no == invNo);
+
+            if (order == null || string.IsNullOrWhiteSpace(order.sub_custid))
+                return;
+
+            // 3. Cari customer group
+            var customerGroup = await _context.CustomerGroups
+                .FirstOrDefaultAsync(c => c.SUB_CODE == order.sub_custid);
+
+            if (customerGroup?.MAIN_CUST != "BOSCH")
+                return;
+
+            // 4. Validasi master failure
+            var failure = await _context.Failures
+                .FirstOrDefaultAsync(f => f.id == failureId.Value);
+
+            if (failure == null ||
+                string.IsNullOrWhiteSpace(failure.reason_code) ||
+                string.IsNullOrWhiteSpace(failure.status_code))
+                return;
+
+            // 5. Dispatch event
+            await _integrationDispatcher.DispatchAsync(
+                "bosch_delivery_failure",
+                new Dictionary<string, object?>
+                {
+            { "jobid", jobid },
+            { "inv_no", invNo },
+            { "status", "Update POD" },
+            { "raw_tag", null },
+            { "customer", customerGroup.MAIN_CUST },
+
+            // FAILURE INFORMATION
+            { "failure_id", failureId },
+            { "failure_time", failureTime },
+            { "reason_code", failure.reason_code },
+            { "status_code", failure.status_code },
+
+            { "origin", null },
+            { "destination", null },
+            { "area", null },
+            { "platform", "AfterShip" },
+            { "execute_by", userId },
+            { "date_time", DateTime.Now }
+                });
+        }
+
 
 
     }

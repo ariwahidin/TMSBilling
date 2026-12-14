@@ -89,5 +89,7 @@ namespace TMSBilling.Models
         public string? update_user { get; set; }
 
         public DateTime? update_date { get; set; }
+
+        public DateTime? failure_time { get; set; }
     }
 }

@@ -2397,6 +2397,9 @@ namespace TMSBilling.Migrations
                     b.Property<int?>("failure_id")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("failure_time")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("failure_type_id")
                         .HasColumnType("int");
 
