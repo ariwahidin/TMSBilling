@@ -1,3 +1,4 @@
+
 using System;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -22,6 +23,11 @@ namespace TMSBilling.Models
         public string? failure_description { get; set; }
 
         public int? failure_type_id { get; set; }
+
+        // New fields
+        public string? status_code { get; set; }
+
+        public string? reason_code { get; set; }
 
         [StringLength(50)]
         public string? entryuser { get; set; }

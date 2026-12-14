@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using TMSBilling.Controllers;
 using TMSBilling.Models;
+using TMSBilling.Models.Invoicing;
 using TMSBilling.Services;
 
 namespace TMSBilling.Data
@@ -119,6 +120,17 @@ namespace TMSBilling.Data
 
         public DbSet<RoutePlanExternalHeaderSnapshot> RoutePlanExternalHeaders { get; set; }
         public DbSet<RoutePlanExternalPointSnapshot> RoutePlanExternalPoints { get; set; }
+
+
+        public DbSet<InvoiceHeader> InvoiceHeaders => Set<InvoiceHeader>();
+        public DbSet<InvoiceDetail> InvoiceDetails => Set<InvoiceDetail>();
+        public DbSet<InvoiceSource> InvoiceSources => Set<InvoiceSource>();
+        public DbSet<PaymentHeader> PaymentHeaders => Set<PaymentHeader>();
+        public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+        public DbSet<InvoiceNumberSequence> InvoiceNumberSequences => Set<InvoiceNumberSequence>();
+
+        public DbSet<PaymentNumberSequence> PaymentNumberSequences => Set<PaymentNumberSequence>();
+
 
         protected void ConfigureIntegrationHub(ModelBuilder modelBuilder)
         {
@@ -396,6 +408,75 @@ namespace TMSBilling.Data
             modelBuilder.Entity<RoutePlanExternalPointSnapshot>().HasIndex(x => x.ExternalPointId);
             modelBuilder.Entity<RoutePlanExternalPointSnapshot>().HasOne(x => x.RoutePlanStop).WithOne(x => x.ExternalPoint).HasForeignKey<RoutePlanExternalPointSnapshot>(x => x.RoutePlanStopId).OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<RoutePlanExternalHeaderSnapshot>().HasOne(x => x.RoutePlan).WithOne(x => x.ExternalSnapshot).HasForeignKey<RoutePlanExternalHeaderSnapshot>(x => x.RoutePlanId).OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<InvoiceHeader>().ToTable("TRC_INVOICE_H");
+            modelBuilder.Entity<InvoiceDetail>().ToTable("TRC_INVOICE_D");
+            modelBuilder.Entity<InvoiceDetail>().HasOne(x => x.Invoice).WithMany(x => x.Details).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<InvoiceSource>().ToTable("TRC_INVOICE_SOURCE");
+            modelBuilder.Entity<InvoiceSource>(entity =>
+            {
+                entity.ToTable("TRC_INVOICE_SOURCE");
+
+                entity.HasOne(x => x.InvoiceDetail)
+                    .WithMany(x => x.Sources)
+                    .HasForeignKey(x => x.InvoiceDetailId)
+                    .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasIndex(x => new
+                {
+                    x.InvoiceType,
+                    x.SourceType,
+                    x.SourceKey
+                })
+                .IsUnique()
+                .HasDatabaseName("UX_TRC_INVOICE_SOURCE_CLAIM");
+
+                entity.Property(x => x.InvoiceType)
+                    .HasMaxLength(2)
+                    .IsRequired();
+
+                entity.Property(x => x.SourceType)
+                    .HasMaxLength(20)
+                    .IsRequired();
+
+                entity.Property(x => x.SourceKey)
+                    .HasMaxLength(100)
+                    .IsRequired();
+
+                // Mencegah source yang sama diklaim lebih dari sekali
+                entity.HasIndex(x => new
+                {
+                    x.InvoiceType,
+                    x.SourceType,
+                    x.SourceKey
+                })
+                .IsUnique()
+                .HasFilter("[IsClaimed] = 1")
+                .HasDatabaseName("UX_TRC_INVOICE_SOURCE_CLAIM");
+            });
+            modelBuilder.Entity<InvoiceSource>().HasOne(x => x.InvoiceDetail).WithMany(x => x.Sources).HasForeignKey(x => x.InvoiceDetailId).OnDelete(DeleteBehavior.Cascade);
+            modelBuilder.Entity<PaymentHeader>().ToTable("TRC_PAYMENT_H");
+            modelBuilder.Entity<PaymentAllocation>().ToTable("TRC_PAYMENT_ALLOCATION");
+            modelBuilder.Entity<PaymentAllocation>().HasOne(x => x.Payment).WithMany(x => x.Allocations).HasForeignKey(x => x.PaymentId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PaymentAllocation>().HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<InvoiceNumberSequence>().ToTable("TRC_INVOICE_SEQUENCE");
+
+            modelBuilder.Entity<PaymentNumberSequence>(entity =>
+            {
+                entity.ToTable("TRC_PAYMENT_SEQUENCE");
+
+                entity.HasKey(x => x.Id);
+
+                entity.HasIndex(x => new
+                {
+                    x.InvoiceType,
+                    x.InvoiceYear
+                }).IsUnique();
+
+                entity.Property(x => x.InvoiceType)
+                    .HasMaxLength(2)
+                    .IsRequired();
+            });
         }
     }
 }

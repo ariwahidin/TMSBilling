@@ -145,6 +145,9 @@ builder.Services.AddScoped<PriceSellApprovalService>();
 
 
 builder.Services.AddScoped<PriceBuyApprovalService>();
+
+builder.Services.AddScoped<InvoiceService>();
+
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 
 

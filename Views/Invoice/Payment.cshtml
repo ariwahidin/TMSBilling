@@ -1,0 +1,8 @@
+@model TMSBilling.ViewModels.Invoicing.PaymentCreateVm
+@{
+    Layout = "~/Views/Shared/_MainLayout.cshtml";
+    var inv=(TMSBilling.Models.Invoicing.InvoiceHeader)ViewBag.Invoice;
+    ViewData["Title"]="Record Payment";
+}
+<h2>Record Payment – @inv.InvoiceNo</h2><p>Party: @inv.PartyCode - @inv.PartyName | Total: @inv.Currency @inv.GrandTotal.ToString("N2") | Outstanding: @(((decimal)ViewBag.Due).ToString("N2"))</p><div asp-validation-summary="All" class="text-danger"></div>
+<form asp-action="Payment" method="post">@Html.AntiForgeryToken()<input asp-for="InvoiceId" type="hidden"/><div class="mb-3"><label>Payment Date</label><input asp-for="PaymentDate" type="date" class="form-control"/></div><div class="mb-3"><label>Method</label><select asp-for="PaymentMethod" class="form-select"><option value="BANK_TRANSFER">Bank Transfer</option><option value="CASH">Cash</option><option value="GIRO">Giro</option><option value="OTHER">Other</option></select></div><div class="mb-3"><label>Reference No</label><input asp-for="ReferenceNo" class="form-control"/></div><div class="mb-3"><label>Payment Amount</label><input asp-for="Amount" class="form-control"/></div><div class="mb-3"><label>Allocated Amount to this invoice</label><input asp-for="AllocatedAmount" class="form-control"/></div><div class="mb-3"><label>Notes</label><textarea asp-for="Notes" class="form-control"></textarea></div><button class="btn btn-primary">Save Payment</button> <a class="btn btn-secondary" href="@Url.Action("Details",new{id=Model.InvoiceId})">Cancel</a></form>

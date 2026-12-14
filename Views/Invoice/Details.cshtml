@@ -1,0 +1,14 @@
+@model TMSBilling.Models.Invoicing.InvoiceHeader
+@{
+    Layout = "~/Views/Shared/_MainLayout.cshtml";
+    ViewData["Title"]="Invoice Detail";decimal 
+    paid=(decimal)ViewBag.Paid;decimal 
+    due=(decimal)ViewBag.Due;
+}
+<h2>Invoice @Model.InvoiceNo</h2>@if(TempData["Success"]!=null){<div class="alert alert-success">@TempData["Success"]</div>}@if(TempData["Error"]!=null){<div class="alert alert-danger">@TempData["Error"]</div>}
+<div class="card mb-3"><div class="card-body"><div class="row"><div class="col-md-3"><b>Type</b><br/>@Model.InvoiceType</div><div class="col-md-3"><b>Date</b><br/>@Model.InvoiceDate.ToString("dd-MM-yyyy")</div><div class="col-md-3"><b>Party</b><br/>@Model.PartyCode - @Model.PartyName</div><div class="col-md-3"><b>Status</b><br/>@Model.Status</div><div class="col-md-3"><b>Currency</b><br/>@Model.Currency</div><div class="col-md-3"><b>Total</b><br/>@Model.GrandTotal.ToString("N2")</div><div class="col-md-3"><b>Paid</b><br/>@paid.ToString("N2")</div><div class="col-md-3"><b>Outstanding</b><br/>@due.ToString("N2")</div></div></div></div>
+<table class="table table-bordered"><thead><tr><th>#</th><th>Description</th><th>Qty</th><th>UOM</th><th>Price</th><th>Discount</th><th>Tax</th><th>Total</th><th>Source</th></tr></thead><tbody>@foreach(var d in Model.Details){<tr><td>@d.LineNo</td><td>@d.Description</td><td>@d.Quantity</td><td>@d.Uom</td><td>@d.UnitPrice.ToString("N2")</td><td>@d.DiscountAmount.ToString("N2")</td><td>@d.TaxAmount.ToString("N2")</td><td>@d.LineTotal.ToString("N2")</td><td>@string.Join(", ",d.Sources.Select(s=>$"{s.SourceType}:{s.SourceKey}"))</td></tr>}</tbody></table>
+<a class="btn btn-secondary" href="@Url.Action("Index")">Back</a>
+@if(Model.Status=="DRAFT"){<form asp-action="Post" method="post" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id"/><button class="btn btn-success" onclick="return confirm('Post invoice ini?')">Post Invoice</button></form>}
+@if(Model.Status is "POSTED" or "PARTIALLY_PAID"){<a class="btn btn-primary" href="@Url.Action("Payment",new{id=Model.Id})">Record Payment</a>}
+@if(Model.Status!="VOID"&&paid==0){<form asp-action="Void" method="post" class="d-inline" onsubmit="return confirm('Void invoice ini?')">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id"/><input name="reason" required placeholder="Alasan void"/><button class="btn btn-danger">Void</button></form>}

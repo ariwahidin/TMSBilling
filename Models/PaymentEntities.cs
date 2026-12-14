@@ -1,0 +1,7 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+namespace TMSBilling.Models.Invoicing;
+[Table("TRC_PAYMENT_H")]
+public class PaymentHeader { [Key] public long Id {get;set;} [Required,MaxLength(50)] public string PaymentNo {get;set;}=""; [Required,MaxLength(2)] public string PaymentType {get;set;}="AR"; [Required,MaxLength(100)] public string PartyCode {get;set;}=""; public DateTime PaymentDate {get;set;} [Required,MaxLength(10)] public string Currency {get;set;}="IDR"; [Column(TypeName="decimal(19,4)")] public decimal Amount {get;set;} [Required,MaxLength(30)] public string PaymentMethod {get;set;}="BANK_TRANSFER"; [MaxLength(100)] public string? ReferenceNo {get;set;} [MaxLength(1000)] public string? Notes {get;set;} [Required,MaxLength(20)] public string Status {get;set;}="POSTED"; public DateTime? PostedAt {get;set;} [MaxLength(100)] public string? PostedBy {get;set;} public DateTime CreatedAt {get;set;} [Required,MaxLength(100)] public string CreatedBy {get;set;}=""; public ICollection<PaymentAllocation> Allocations {get;set;}=new List<PaymentAllocation>(); }
+[Table("TRC_PAYMENT_ALLOCATION")]
+public class PaymentAllocation { [Key] public long Id {get;set;} public long PaymentId {get;set;} public long InvoiceId {get;set;} [Column(TypeName="decimal(19,4)")] public decimal AllocatedAmount {get;set;} public DateTime CreatedAt {get;set;} public PaymentHeader? Payment {get;set;} public InvoiceHeader? Invoice {get;set;} }
