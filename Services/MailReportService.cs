@@ -322,28 +322,104 @@ namespace TMSBilling.Services
         // ──────────────────────────────────────────────
         // PUBLIC: Process all due scheduled reports
         // ──────────────────────────────────────────────
+        //public async Task ProcessScheduledAsync()
+        //{
+        //    var now = DateTime.Now;
+
+        //    var reports = await _db.MailReports
+        //        .Where(r => r.trigger_type == "SCHEDULED" && r.is_active == 1)
+        //        .ToListAsync();
+
+        //    foreach (var rpt in reports)
+        //    {
+        //        if (!IsDueNow(rpt, now)) continue;
+
+        //        await SendAsync(new MailSendRequestVM
+        //        {
+        //            ReportId = rpt.ID,
+        //            EventParams = new Dictionary<string, string>
+        //            {
+        //                ["date"] = now.ToString("yyyy-MM-dd"),
+        //                ["date_label"] = now.ToString("dd MMMM yyyy")
+        //            },
+        //            TriggeredBy = "SCHEDULER"
+        //        });
+        //    }
+        //}
+
         public async Task ProcessScheduledAsync()
         {
             var now = DateTime.Now;
+            var today = now.ToString("yyyy-MM-dd");
+            var dateLabel = now.ToString("dd MMMM yyyy");
 
             var reports = await _db.MailReports
-                .Where(r => r.trigger_type == "SCHEDULED" && r.is_active == 1)
+                .Where(r =>
+                    r.trigger_type == "SCHEDULED" &&
+                    r.is_active == 1)
                 .ToListAsync();
 
             foreach (var rpt in reports)
             {
-                if (!IsDueNow(rpt, now)) continue;
-
-                await SendAsync(new MailSendRequestVM
+                try
                 {
-                    ReportId = rpt.ID,
-                    EventParams = new Dictionary<string, string>
+                    // 1. Periksa apakah jadwal memang sudah waktunya
+                    if (!IsDueNow(rpt, now))
+                        continue;
+
+                    // 2. Buat identitas periode pengiriman
+                    var eventParams = new Dictionary<string, string>
                     {
-                        ["date"] = now.ToString("yyyy-MM-dd"),
-                        ["date_label"] = now.ToString("dd MMMM yyyy")
-                    },
-                    TriggeredBy = "SCHEDULER"
-                });
+                        ["date"] = today,
+                        ["date_label"] = dateLabel
+                    };
+
+                    var triggerRef = string.Join(";",
+                        eventParams.Select(k => $"{k.Key}={k.Value}"));
+
+                    // 3. Periksa apakah report sudah berhasil dikirim
+                    var alreadySent = await _db.MailReportLogs
+                        .AsNoTracking()
+                        .AnyAsync(x =>
+                            x.report_id == rpt.ID &&
+                            x.trigger_type == "SCHEDULED" &&
+                            x.status == "SENT" &&
+                            x.trigger_ref == triggerRef
+                        );
+
+                    if (alreadySent)
+                    {
+                        _logger.LogInformation(
+                            "Scheduled report skipped. ReportId={ReportId}, Date={Date}. Already SENT.",
+                            rpt.ID,
+                            today
+                        );
+
+                        continue;
+                    }
+
+                    // 4. Kirim report
+                    _logger.LogInformation(
+                        "Processing scheduled report. ReportId={ReportId}, Date={Date}",
+                        rpt.ID,
+                        today
+                    );
+
+                    await SendAsync(new MailSendRequestVM
+                    {
+                        ReportId = rpt.ID,
+                        EventParams = eventParams,
+                        TriggeredBy = "SCHEDULER"
+                    });
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(
+                        ex,
+                        "Error processing scheduled report {ReportId}",
+                        rpt.ID
+                    );
+                }
             }
         }
 
@@ -1064,22 +1140,61 @@ namespace TMSBilling.Services
             return !blocked.Any(normalized.Contains);
         }
 
+        //private bool IsDueNow(MailReport rpt, DateTime now)
+        //{
+        //    if (!rpt.schedule_time.HasValue) return false;
+
+        //    var schedHour = rpt.schedule_time.Value.Hours;
+        //    var schedMin = rpt.schedule_time.Value.Minutes;
+
+        //    // Allow ±5 min window
+        //    var diff = Math.Abs((now.Hour * 60 + now.Minute) - (schedHour * 60 + schedMin));
+        //    if (diff > 5) return false;
+
+        //    return rpt.schedule_freq switch
+        //    {
+        //        "DAILY" => true,
+        //        "WEEKLY" => rpt.schedule_day_of_week.HasValue && (int)now.DayOfWeek == rpt.schedule_day_of_week,
+        //        "MONTHLY" => rpt.schedule_day_of_month.HasValue && now.Day == rpt.schedule_day_of_month,
+        //        _ => false
+        //    };
+        //}
+
         private bool IsDueNow(MailReport rpt, DateTime now)
         {
-            if (!rpt.schedule_time.HasValue) return false;
+            if (!rpt.schedule_time.HasValue)
+                return false;
 
-            var schedHour = rpt.schedule_time.Value.Hours;
-            var schedMin = rpt.schedule_time.Value.Minutes;
+            var scheduledTime = rpt.schedule_time.Value;
 
-            // Allow ±5 min window
-            var diff = Math.Abs((now.Hour * 60 + now.Minute) - (schedHour * 60 + schedMin));
-            if (diff > 5) return false;
+            var scheduled = new TimeSpan(
+                scheduledTime.Hours,
+                scheduledTime.Minutes,
+                0
+            );
+
+            var current = now.TimeOfDay;
+
+            // Hanya berlaku dari waktu schedule sampai 5 menit sesudahnya.
+            // Tidak menggunakan toleransi sebelum waktu schedule.
+            if (current < scheduled ||
+                current >= scheduled.Add(TimeSpan.FromMinutes(5)))
+            {
+                return false;
+            }
 
             return rpt.schedule_freq switch
             {
                 "DAILY" => true,
-                "WEEKLY" => rpt.schedule_day_of_week.HasValue && (int)now.DayOfWeek == rpt.schedule_day_of_week,
-                "MONTHLY" => rpt.schedule_day_of_month.HasValue && now.Day == rpt.schedule_day_of_month,
+
+                "WEEKLY" =>
+                    rpt.schedule_day_of_week.HasValue &&
+                    (int)now.DayOfWeek == rpt.schedule_day_of_week.Value,
+
+                "MONTHLY" =>
+                    rpt.schedule_day_of_month.HasValue &&
+                    now.Day == rpt.schedule_day_of_month.Value,
+
                 _ => false
             };
         }
