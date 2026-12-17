@@ -9,8 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Newtonsoft.Json.Serialization;
+using System.Data;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Security.Cryptography;
@@ -796,20 +798,7 @@ namespace TMSBilling.Controllers
                 }
             }
 
-            var jobPrefix = _context.Configs
-                .Where(x => x.key == "job-prefix")
-                .Select(x => x.value)
-                .FirstOrDefault();
-            string monthPrefix = jobPrefix + DateTime.Now.ToString("yyMM");
-
-            // Hitung jumlah jobid yang sudah ada untuk bulan ini
-            int existingCount = _context.JobHeaders
-                .Where(j => j.jobid != null && j.jobid.StartsWith(monthPrefix))
-                .Count();
-
-            // Buat jobid baru
-
-            string newJobId = jobid ?? GenerateJobId(existingCount + 1);
+            string newJobId = jobid ?? await GenerateJobIdAsync(_context);
 
             // awal kosong
             var deliveryOrderIds = new List<string>();
@@ -1218,20 +1207,7 @@ namespace TMSBilling.Controllers
                 }
             }
 
-            var jobPrefix = _context.Configs
-                .Where(x => x.key == "job-prefix")
-                .Select(x => x.value)
-                .FirstOrDefault();
-            string monthPrefix = jobPrefix + DateTime.Now.ToString("yyMM");
-
-            // Hitung jumlah jobid yang sudah ada untuk bulan ini
-            int existingCount = _context.JobHeaders
-                .Where(j => j.jobid != null && j.jobid.StartsWith(monthPrefix))
-                .Count();
-
-            // Buat jobid baru
-
-            string newJobId = jobid ?? GenerateJobId(existingCount + 1);
+            string newJobId = jobid ?? await GenerateJobIdAsync(_context);
 
             //return Json(new { success = true, message = "BOLEH LANJUT, JOB ID : "+jobid });
 
@@ -1472,21 +1448,69 @@ namespace TMSBilling.Controllers
 
 
         /// <summary>
-        /// Generate Job ID otomatis dengan format: [PREFIX][YY][MM][NNNN].
-        /// Prefix diambil dari tabel config (key: "job-prefix"), contoh output: SPK25070001.
+        /// Mengalokasikan Job ID format [PREFIX][YY][MM][NNNN] secara atomik.
+        /// Counter disimpan per prefix-bulan supaya request bersamaan dan grup pelanggan
+        /// berbeda tetap berbagi satu urutan nomor yang sama.
         /// </summary>
-        private string GenerateJobId(int sequence)
+        internal static async Task<string> GenerateJobIdAsync(
+            AppDbContext context,
+            CancellationToken cancellationToken = default)
         {
-            //string prefix = _configuration["Tms:JobPrefix"];
-            var prefix = _context.Configs
+            var prefix = await context.Configs
                 .Where(x => x.key == "job-prefix")
                 .Select(x => x.value)
-                .FirstOrDefault();
-            string year = DateTime.Now.ToString("yy");  // contoh: 25
-            string month = DateTime.Now.ToString("MM"); // contoh: 07
-            string sequencePart = sequence.ToString("D4"); // 0001, 0002, dst
+                .FirstOrDefaultAsync(cancellationToken);
+            string monthPrefix = (prefix ?? string.Empty) + DateTime.Now.ToString("yyMM");
 
-            return $"{prefix}{year}{month}{sequencePart}";
+            // Commit alokasi sebelum proses simpan/API berjalan. Nomor yang gagal dipakai
+            // boleh menjadi gap, tetapi tidak akan pernah diberikan ke request lain.
+            await using var transaction = await context.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
+            var connection = context.Database.GetDbConnection();
+            await using var command = connection.CreateCommand();
+            command.Transaction = transaction.GetDbTransaction();
+            command.CommandText = @"
+DECLARE @LastNumber int;
+
+SELECT @LastNumber = LastNumber
+FROM dbo.TRC_JOB_SEQUENCE WITH (UPDLOCK, HOLDLOCK)
+WHERE PrefixMonth = @PrefixMonth;
+
+IF @LastNumber IS NULL
+BEGIN
+    SELECT @LastNumber = ISNULL(MAX(TRY_CONVERT(int, SUBSTRING(j.jobid, LEN(@PrefixMonth) + 1, 30))), 0)
+    FROM (
+        SELECT jobid FROM dbo.TRC_JOB_H WHERE jobid IS NOT NULL
+        UNION ALL
+        SELECT jobid FROM dbo.TRC_JOB WHERE jobid IS NOT NULL
+    ) AS j
+    WHERE LEFT(j.jobid, LEN(@PrefixMonth)) = @PrefixMonth
+      AND LEN(j.jobid) > LEN(@PrefixMonth)
+      AND TRY_CONVERT(int, SUBSTRING(j.jobid, LEN(@PrefixMonth) + 1, 30)) IS NOT NULL;
+
+    INSERT INTO dbo.TRC_JOB_SEQUENCE (PrefixMonth, LastNumber)
+    VALUES (@PrefixMonth, @LastNumber);
+END;
+
+UPDATE dbo.TRC_JOB_SEQUENCE
+SET LastNumber = LastNumber + 1
+WHERE PrefixMonth = @PrefixMonth;
+
+SELECT LastNumber
+FROM dbo.TRC_JOB_SEQUENCE
+WHERE PrefixMonth = @PrefixMonth;";
+
+            var prefixParameter = command.CreateParameter();
+            prefixParameter.ParameterName = "@PrefixMonth";
+            prefixParameter.Value = monthPrefix;
+            command.Parameters.Add(prefixParameter);
+
+            var nextNumber = Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
+            await transaction.CommitAsync(cancellationToken);
+
+            return $"{monthPrefix}{nextNumber:D4}";
         }
 
         /// <summary>
