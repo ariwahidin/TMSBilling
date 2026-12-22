@@ -827,7 +827,7 @@ namespace TMSBilling.Controllers
         }
 
         [HttpPost]
-        public IActionResult Preview(IFormFile file, string operationType)
+        public async Task<IActionResult> Preview(IFormFile file, string operationType)
         {
             if (file == null || file.Length == 0)
                 return BadRequest("File kosong");
@@ -842,6 +842,10 @@ namespace TMSBilling.Controllers
             var headerSheet = workbook.Worksheet("Header");
             var detailSheet = workbook.Worksheet("Details");
 
+            var externalUomCache = new Dictionary<string, string>(
+                StringComparer.OrdinalIgnoreCase
+            );
+
             int row = 2;
             while (!headerSheet.Cell(row, 1).IsEmpty())
             {
@@ -855,6 +859,8 @@ namespace TMSBilling.Controllers
 
                 string invoiceNo = headerSheet.Cell(row, 7).GetString();
                 var header = new Order();
+
+                bool isApiCustomer = false;
 
                 try
                 {
@@ -877,29 +883,6 @@ namespace TMSBilling.Controllers
                     string? isB2C = headerSheet.Cell(row, 22).GetString();
 
 
-                    //if (pickupDate == null || pickupDate <= DateTime.Now)
-                    //{
-                    //    errors.Add(new
-                    //    {
-                    //        row,
-                    //        section = "header",
-                    //        field = "Target Diambil",
-                    //        message = "Target Diambil harus lebih besar dari waktu sekarang"
-                    //    });
-                    //}
-
-                    //if (expectedDelivery == null || expectedDelivery <= DateTime.Now)
-                    //{
-                    //    errors.Add(new
-                    //    {
-                    //        row,
-                    //        section = "header",
-                    //        field = "Target Dikirim",
-                    //        message = "Target Dikirim harus lebih besar dari waktu sekarang"
-                    //    });
-                    //}
-
-
                     if (!_context.Warehouses.Any(w => w.wh_code == whCode))
                         errors.Add(new { row, section = "header", field = "Whs Code", message = $"Warehouse '{whCode}' tidak ditemukan" });
 
@@ -916,8 +899,6 @@ namespace TMSBilling.Controllers
                         errors.Add(new { row, section = "header", field = "Alamat asal", message = $"'{originName}' tidak ditemukan" });
                     }
 
-                    //var geofenceDestination = _context.Geofences.FirstOrDefault(d => d.FenceName == destName && d.CustomerName == customer);
-
                     var geofenceDestination = _context.Geofences.FirstOrDefault(d => d.FenceName == destName);
 
                     if (isB2C != "1") {
@@ -928,8 +909,12 @@ namespace TMSBilling.Controllers
                     }
 
 
-                    var customerGroup = _context.CustomerGroups
-    .FirstOrDefault(cg => cg.SUB_CODE == customer);
+                    var customerGroup = _context.CustomerGroups.FirstOrDefault(cg => cg.SUB_CODE == customer);
+
+                    if (customerGroup != null)
+                    {
+                        isApiCustomer = customerGroup.API_FLAG == 1;
+                    }
 
                     if (customerGroup == null)
                     {
@@ -972,6 +957,107 @@ namespace TMSBilling.Controllers
                             }
                         }
 
+
+
+                        var orderExist = _context.Orders.FirstOrDefault(or => or.inv_no == invoiceNo);
+
+                        if (orderExist != null && operationType == "add")
+                        {
+                            errors.Add(new
+                            {
+                                row,
+                                section = "Header",
+                                field = $"No DO {invoiceNo}",
+                                message = "Already exists in TMS Billing"
+                            });
+                        }
+                        else if (orderExist == null && operationType == "edit")
+                        {
+                            errors.Add(new
+                            {
+                                row,
+                                section = "Header",
+                                field = $"No DO {invoiceNo}",
+                                message = "Not found for edit"
+                            });
+                        }
+
+                        // CHECK EXTERNAL MCEASY
+                        if (customerGroup.API_FLAG == 1 && operationType == "add")
+                        {
+                            try
+                            {
+                                var (apiOk, apiJson) = await _apiService.SendRequestAsync(
+                                    HttpMethod.Get,
+                                    $"order/api/web/v1/delivery-order?limit=10&page=1&search={Uri.EscapeDataString(invoiceNo)}"
+                                );
+
+                                if (!apiOk)
+                                {
+                                    errors.Add(new
+                                    {
+                                        row,
+                                        section = "Header",
+                                        field = $"No DO {invoiceNo}",
+                                        message = "Gagal memeriksa nomor DO di McEasy. Silakan coba kembali."
+                                    });
+                                }
+                                else
+                                {
+                                    var externalOrders = apiJson
+                                        .GetProperty("data")
+                                        .GetProperty("paginated_result");
+
+                                    var externalExists = externalOrders.EnumerateArray()
+                                        .Any(x =>
+                                            string.Equals(
+                                                x.GetProperty("shipment_number").GetString(),
+                                                invoiceNo,
+                                                StringComparison.OrdinalIgnoreCase
+                                            )
+                                        );
+
+                                    if (externalExists)
+                                    {
+                                        var externalOrder = externalOrders.EnumerateArray()
+                                            .First(x =>
+                                                string.Equals(
+                                                    x.GetProperty("shipment_number").GetString(),
+                                                    invoiceNo,
+                                                    StringComparison.OrdinalIgnoreCase
+                                                )
+                                            );
+
+                                        var externalDoNumber = externalOrder
+                                            .GetProperty("number").GetString();
+
+                                        var externalStatus = externalOrder
+                                            .GetProperty("status")
+                                            .GetProperty("name").GetString();
+
+                                        errors.Add(new
+                                        {
+                                            row,
+                                            section = "Header",
+                                            field = $"No DO {invoiceNo}",
+                                            message = $"DO sudah terdaftar di McEasy. DO Number: {externalDoNumber}, Status: {externalStatus}"
+                                        });
+                                    }
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                errors.Add(new
+                                {
+                                    row,
+                                    section = "Header",
+                                    field = $"No DO {invoiceNo}",
+                                    message = "Gagal memvalidasi McEasy: " + ex.Message
+                                });
+                            }
+                        }
+
+
                         // ============================================================
                         // VALIDASI LAIN
                         // ============================================================
@@ -1009,20 +1095,20 @@ namespace TMSBilling.Controllers
                                 });
                             }
 
-                            var orderExist = _context.Orders
+                            var localOrderExist = _context.Orders
                                 .FirstOrDefault(or => or.inv_no == invoiceNo);
 
-                            if (orderExist != null && operationType == "add")
+                            if (localOrderExist != null && operationType == "add")
                             {
                                 errors.Add(new
                                 {
                                     row,
                                     section = "Header",
                                     field = $"No DO {invoiceNo}",
-                                    message = "Already exists"
+                                    message = "Already exists in TMS Billing"
                                 });
                             }
-                            else if (orderExist == null && operationType == "edit")
+                            else if (localOrderExist == null && operationType == "edit")
                             {
                                 errors.Add(new
                                 {
@@ -1046,59 +1132,6 @@ namespace TMSBilling.Controllers
 
 
 
-                    //var customerGroup = _context.CustomerGroups.FirstOrDefault(cg => cg.SUB_CODE == customer);
-
-                    //if (customerGroup == null) {
-                    //    errors.Add(new { row, section = "header", field = "Nama Pelanggan", message = $"'{customer}' tidak ditemukan" });
-                    //}
-
-                    //if (customerGroup != null && originMaster != null && destArea != null && originArea != null)
-                    //{
-                    //    var priceSell = _context.PriceSells.FirstOrDefault(ps =>
-                    //    ps.cust_code == customerGroup.MAIN_CUST &&
-                    //    ps.origin == originArea &&
-                    //    ps.dest == destArea &&
-                    //    ps.serv_type == serviceHeader &&
-                    //    ps.serv_moda == modaHeader &&
-                    //    ps.truck_size == truckSizeHeader &&
-                    //    ps.charge_uom == uomHeader
-                    //);
-
-                    //    if (priceSell == null)
-                    //    {
-                    //        // Buat pesan lebih detail tanpa ubah struktur
-                    //        var detailMsg = $"Price sell tidak ditemukan untuk kombinasi berikut: " +
-                    //                        $"Customer={customerGroup.MAIN_CUST}, Origin={originArea}, " +
-                    //                        $"Destination={destArea}, Service={serviceHeader}, " +
-                    //                        $"Moda={modaHeader}, Truck={truckSizeHeader}, UOM={uomHeader}";
-
-                    //        errors.Add(new
-                    //        {
-                    //            row,
-                    //            section = "Header",
-                    //            field = $"No DO {invoiceNo}",
-                    //            message = detailMsg
-                    //        });
-                    //    }
-
-
-                    //    var orderExist = _context.Orders.FirstOrDefault(or => or.inv_no == invoiceNo);
-                    //    if (orderExist != null && operationType == "add")
-                    //    {
-                    //        errors.Add(new { row, section = "Header", field = $"No DO {invoiceNo}", message = $" Already exists" });
-                    //    }
-                    //    else if (orderExist == null && operationType == "edit") {
-                    //        errors.Add(new { row, section = "Header", field = $"No DO {invoiceNo}", message = $"Not found for edit" });
-                    //    }
-                    //}
-                    //else
-                    //{
-
-                    //    errors.Add(new { row, section = "Header", field = "Your data invalid!" });
-
-                    //}
-
-
                     var ship_to_name = "";
                     var ship_to_address = "";
                     var ship_to_city = destArea;
@@ -1107,12 +1140,12 @@ namespace TMSBilling.Controllers
                     if (isB2C == "1")
                     {
                         var parts = destName.Split(" - ", 2, StringSplitOptions.TrimEntries);
-                        ship_to_name = parts[0]; // "Joelly"
-                        ship_to_address = parts[1]; // "Capitol Park Residence, ..."
+                        ship_to_name = parts[0];
+                        ship_to_address = parts[1];
                     }
                     else {
-                        ship_to_name = geofenceDestination.FenceName;
-                        ship_to_address= geofenceDestination.Address;
+                        ship_to_name = geofenceDestination?.FenceName;
+                        ship_to_address= geofenceDestination?.Address;
                     }
 
 
@@ -1160,13 +1193,140 @@ namespace TMSBilling.Controllers
                     {
                         try
                         {
+                            //string itemName = detailSheet.Cell(drow, 2).GetString();
+                            //var product = _context.Products.FirstOrDefault(i => i.Name == itemName);
+
+                            //if (product == null)
+                            //{
+                            //    errors.Add(new { row = drow, section = "detail", field = "Nama Product*", message = $"Item '{itemName}' tidak ditemukan di master" });
+                            //}
+
+
                             string itemName = detailSheet.Cell(drow, 2).GetString();
+                            string excelUom = detailSheet.Cell(drow, 4).GetString().Trim();
+
                             var product = _context.Products.FirstOrDefault(i => i.Name == itemName);
 
                             if (product == null)
                             {
-                                errors.Add(new { row = drow, section = "detail", field = "Nama Product*", message = $"Item '{itemName}' tidak ditemukan di master" });
+                                errors.Add(new
+                                {
+                                    row = drow,
+                                    section = "detail",
+                                    field = "Nama Product*",
+                                    message = $"Item '{itemName}' tidak ditemukan di master lokal"
+                                });
                             }
+                            else
+                            {
+                                // =========================================
+                                // VALIDASI UOM MASTER LOKAL
+                                // =========================================
+
+                                string localUom = product.Uom?.Trim() ?? "";
+
+                                if (!string.Equals(
+                                    excelUom,
+                                    localUom,
+                                    StringComparison.OrdinalIgnoreCase))
+                                {
+                                    errors.Add(new
+                                    {
+                                        row = drow,
+                                        section = "detail",
+                                        field = "Satuan Kuantitas*",
+                                        message = $"UOM '{excelUom}' tidak sesuai dengan master lokal. " +
+                                                  $"Product: {itemName}, Master UOM: '{localUom}'"
+                                    });
+                                }
+
+                                // =========================================
+                                // VALIDASI UOM MCEASY EXTERNAL
+                                // HANYA UNTUK CUSTOMER API
+                                // =========================================
+
+                                if (isApiCustomer)
+                                {
+                                    string? externalProductId = product.ProductID;
+
+                                    if (string.IsNullOrWhiteSpace(externalProductId))
+                                    {
+                                        errors.Add(new
+                                        {
+                                            row = drow,
+                                            section = "detail",
+                                            field = "Satuan Kuantitas*",
+                                            message = $"Product '{itemName}' belum memiliki Product ID McEasy."
+                                        });
+                                    }
+                                    else
+                                    {
+                                        try
+                                        {
+                                            string externalUom;
+
+                                            if (!externalUomCache.TryGetValue(
+                                                externalProductId, out externalUom!))
+                                            {
+                                                var (apiOk, apiJson) =
+                                                    await _apiService.SendRequestAsync(
+                                                        HttpMethod.Get,
+                                                        $"order/api/web/v1/product/{Uri.EscapeDataString(externalProductId)}"
+                                                    );
+
+                                                if (!apiOk)
+                                                {
+                                                    errors.Add(new
+                                                    {
+                                                        row = drow,
+                                                        section = "detail",
+                                                        field = "Satuan Kuantitas*",
+                                                        message = $"Gagal mengambil data produk '{itemName}' dari McEasy."
+                                                    });
+
+                                                    drow++;
+                                                    continue;
+                                                }
+
+                                                var externalData = apiJson.GetProperty("data");
+
+                                                externalUom = externalData
+                                                    .GetProperty("uom")
+                                                    .GetString() ?? "";
+
+                                                externalUomCache[externalProductId] = externalUom;
+                                            }
+
+                                            // Bandingkan Excel dengan UOM McEasy
+                                            if (!string.Equals(
+                                                excelUom,
+                                                externalUom.Trim(),
+                                                StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                errors.Add(new
+                                                {
+                                                    row = drow,
+                                                    section = "detail",
+                                                    field = "Satuan Kuantitas*",
+                                                    message = $"UOM '{excelUom}' tidak sesuai dengan McEasy. " +
+                                                              $"Product: {itemName}, External UOM: '{externalUom}'"
+                                                });
+                                            }
+                                        }
+                                        catch (Exception ex)
+                                        {
+                                            errors.Add(new
+                                            {
+                                                row = drow,
+                                                section = "detail",
+                                                field = "Satuan Kuantitas*",
+                                                message = $"Gagal memvalidasi UOM McEasy untuk '{itemName}': {ex.Message}"
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+
 
                             details.Add(new OrderDetail
                             {
@@ -1445,9 +1605,6 @@ namespace TMSBilling.Controllers
                                     detail = json
                                 });
                             }
-
-                            
-
 
                             detail.mceasy_order_id = header.mceasy_order_id;
                             detail.mceasy_order_dtl_id = jsonDetail.GetProperty("data").GetProperty("id").GetString();

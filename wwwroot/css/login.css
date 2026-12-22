@@ -26,16 +26,37 @@ body {
 }
 
 /* ============ LEFT HERO ============ */
-.login-hero {
+/*.login-hero {
     flex: 0 0 58%;
     position: relative;
     overflow: hidden;
     padding: 4.5rem 5rem 2.5rem;
     display: flex;
+    flex-direction: column;*/
+/* taruh foto di wwwroot/img/login-bg.jpg */
+/*background: url('../img/yusen-2027-25.png') center bottom / cover no-repeat, linear-gradient(180deg, #7fb8f5 0%, #cfe3f8 45%, #fbe0c4 100%);
+}*/
+
+.login-hero {
+    flex: 0 0 58%;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    padding: 4.5rem 5rem 2.5rem;
+    display: flex;
     flex-direction: column;
-    /* taruh foto di wwwroot/img/login-bg.jpg */
-    background: url('../img/img-truck.png') center bottom / cover no-repeat, linear-gradient(180deg, #7fb8f5 0%, #cfe3f8 45%, #fbe0c4 100%);
+    /* Ilustrasi menyatu dengan gradient tanpa kotak putih yang terlihat. */
+    background-image: url('../img/yusen-2027-1.png'), linear-gradient( 180deg, #7fb8f5 0%, #cfe3f8 45%, #fbe0c4 100% );
+    background-position: center 95%, center;
+    background-size: 88% auto, cover;
+    background-repeat: no-repeat, no-repeat;
+    background-blend-mode: multiply, normal;
 }
+
+    .login-hero > * {
+        position: relative;
+        z-index: 1;
+    }
 
     /* bentuk miring transparan di sisi kanan hero */
     .login-hero::before,
@@ -97,8 +118,8 @@ body {
 
 .hero-headline {
     margin-top: 1.8rem;
-    font-size: clamp(1.8rem, 3vw, 3.9rem);
-    font-weight: 700;
+    font-size: clamp(1.2rem, 2vw, 2.9rem);
+    font-weight: 600;
     line-height: 1.02;
     letter-spacing: -0.02em;
     color: var(--navy);
@@ -221,17 +242,17 @@ body {
         width: 100%;
     }
 
-    .form-control {
-        width: 100%;
-        height: 58px;
-        border: 1.5px solid var(--border);
-        border-radius: 10px;
-        padding: 0 3.2rem 0 3.4rem;
-        font-size: 1.05rem;
-        color: var(--navy);
-        background: #fff;
-        transition: border-color .2s, box-shadow .2s;
-    }
+.form-control {
+    width: 100%;
+    height: 58px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 0 3.2rem 0 3.4rem;
+    font-size: 1.05rem;
+    color: var(--navy);
+    background: #fff;
+    transition: border-color .2s, box-shadow .2s;
+}
 
     .form-control::placeholder {
         color: #8391b3;

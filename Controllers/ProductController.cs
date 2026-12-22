@@ -263,9 +263,16 @@ public class ProductController : Controller
 
                 if (ok)
                 {
-                    var product = json.GetProperty("data").Deserialize<ProductStore>();
+                    //var product = json.GetProperty("data").Deserialize<ProductStore>();
+                    var data = json.GetProperty("data");
+
+                    var product = data.Deserialize<ProductStore>();
                     if (product != null)
                     {
+                        product.ProductTypeId = data
+                        .GetProperty("product_type")
+                        .GetProperty("id")
+                        .GetGuid();
                         product.SubCode = subCode;
                         product.IsApi = isApi;
                         return PartialView("_Form", product);
