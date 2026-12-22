@@ -52,7 +52,7 @@ public class ProductController : Controller
             .ToList();
     }
 
-    private async Task<List<Product>> FetchProductsFromApi(int page = 1, int limit = 1000, string search = "")
+    private async Task<List<Product>> FetchProductsFromApi(int page = 1, int limit = 500, string search = "")
     {
         bool ok;
         JsonElement json = default;
@@ -73,7 +73,7 @@ public class ProductController : Controller
         return products;
     }
 
-    private async Task<List<ProductCategory>> FetchProductCategoryFromApi(int page = 1, int limit = 1000)
+    private async Task<List<ProductCategory>> FetchProductCategoryFromApi(int page = 1, int limit = 500)
     {
         bool ok;
         JsonElement json = default;
@@ -94,7 +94,7 @@ public class ProductController : Controller
         return categories;
     }
 
-    private async Task<List<ProductType>> FetchProductTypeFromApi(int page = 1, int limit = 1000)
+    private async Task<List<ProductType>> FetchProductTypeFromApi(int page = 1, int limit = 500)
     {
         bool ok;
         JsonElement json = default;
@@ -178,7 +178,7 @@ public class ProductController : Controller
     // =====================
 
     [ActionName("Index")]
-    public async Task<IActionResult> Index(string subCode = "", string search = "", int page = 1, int limit = 1000)
+    public async Task<IActionResult> Index(string subCode = "", string search = "", int page = 1, int limit = 500)
     {
         ViewBag.CustomerGroups = GetCustomerGroupList();
         ViewBag.SelectedCust = subCode;
@@ -405,7 +405,7 @@ public class ProductController : Controller
     // =====================
 
     [ActionName("Category")]
-    public async Task<IActionResult> Category(string search = "", int page = 1, int limit = 1000)
+    public async Task<IActionResult> Category(string search = "", int page = 1, int limit = 500)
     {
         var categories = await FetchProductCategoryFromApi(page, limit);
         return View("Category", categories);
@@ -492,7 +492,7 @@ public class ProductController : Controller
     // =====================
 
     [ActionName("Type")]
-    public async Task<IActionResult> Type(string search = "", int page = 1, int limit = 1000)
+    public async Task<IActionResult> Type(string search = "", int page = 1, int limit = 500)
     {
         var types = await FetchProductTypeFromApi(page, limit);
         return View("Type", types);
@@ -502,7 +502,7 @@ public class ProductController : Controller
     {
         var model = new ProductTypeStore();
 
-        var categories = await FetchProductCategoryFromApi(1, 1000);
+        var categories = await FetchProductCategoryFromApi(1, 500);
         ViewBag.CategoryList = categories.Select(c => new SelectListItem
         {
             Value = c.id,
