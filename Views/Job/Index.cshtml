@@ -85,11 +85,18 @@
             <th>Delivery Date</th>
             <th>Origin</th>
             <th>Destination</th>
+
+            <!-- TAMBAHAN -->
+            <th>Moda</th>
+            <th>Service Type</th>
+            <th style="white-space:nowrap">Truck Size</th>
+            <th>Total ShipTo</th>
             <th>Vendor ID</th>
             <th>Total DO</th>
             <th>POD</th>
             <th class="text-center" style="width: 80px;">Action</th>
         </tr>
+
         <tr>
             <th></th>
             <th></th>
@@ -100,6 +107,13 @@
             <th><input type="text" class="form-control form-control-sm" placeholder="Search Date"></th>
             <th><input type="text" class="form-control form-control-sm" placeholder="Search Origin"></th>
             <th><input type="text" class="form-control form-control-sm" placeholder="Search Destination"></th>
+
+            <!-- TAMBAHAN -->
+            <th><input type="text" class="form-control form-control-sm" placeholder="Moda"></th>
+            <th><input type="text" class="form-control form-control-sm" placeholder="Service"></th>
+            <th><input type="text" class="form-control form-control-sm" placeholder="Truck Size"></th>
+            <th><input type="text" class="form-control form-control-sm" placeholder="Ship To"></th>
+
             <th><input type="text" class="form-control form-control-sm" placeholder="Search Vendor"></th>
             <th></th>
             <th></th>
@@ -109,22 +123,39 @@
     <tbody>
         @{
             var i = 1;
+
             foreach (var item in Model)
             {
-                <tr data-customer="@item.CustomerMain" data-do-count="@item.DoCount" data-pod-details='@item.PodDetailsJson'>
+                <tr data-customer="@item.CustomerMain"
+                    data-do-count="@item.DoCount"
+                    data-pod-details='@item.PodDetailsJson'>
+
                     <td>
-                        <input type="checkbox" class="order-checkbox" data-order-id="@item.IdSeq">
+                        <input type="checkbox"
+                               class="order-checkbox"
+                               data-order-id="@item.IdSeq">
                     </td>
+
                     <td>@i</td>
                     <td>@item.JobId</td>
                     <td>@item.CustomerMain</td>
                     <td>@item.MCStatus</td>
-                    <td>@item.TruckNo</td>
+                    <td style="white-space:nowrap">@item.TruckNo</td>
                     <td>@item.DelivDate?.ToString("yyyy-MM-dd")</td>
                     <td>@item.Origin</td>
                     <td>@item.Dest</td>
+
+                    <!-- TAMBAHAN -->
+                    <td>@item.ServModa</td>
+                    <td>@item.ServiceType</td>
+                    <td>@item.TruckSize</td>
+                    <td class="text-center">
+                        @item.TotalShipToAddress
+                    </td>
+
                     <td>@item.VendorPlan</td>
-                    <td>@item.TotalDo</td>
+                    <td class="text-center">@item.TotalDo</td>
+
                     <td>
                         <span class="badge bg-info"
                               style="cursor: help;"
@@ -134,58 +165,82 @@
                             @item.PodSummary
                         </span>
                     </td>
+
                     <td class="text-center">
                         <div class="dropdown">
-                            <button class="btn btn-sm btn-link text-dark p-0" type="button"
-                                    data-bs-toggle="dropdown" aria-expanded="false">
+                            <button class="btn btn-sm btn-link text-dark p-0"
+                                    type="button"
+                                    data-bs-toggle="dropdown"
+                                    aria-expanded="false">
                                 <i class="bi bi-three-dots-vertical"></i>
                             </button>
+
                             <ul class="dropdown-menu dropdown-menu-end">
+
                                 @if (item.IsIntegration == 0)
                                 {
-                                <li>
-                                    <a class="dropdown-item text-success" href="#" onclick="confirmStartJob('@item.JobId'); return false;">
-                                        <i class="bi bi-play-circle text-success"></i> Start Job
-                                    </a>
-                                </li>
+                                    <li>
+                                        <a class="dropdown-item text-success"
+                                           href="#"
+                                           onclick="confirmStartJob('@item.JobId'); return false;">
+                                            <i class="bi bi-play-circle text-success"></i>
+                                            Start Job
+                                        </a>
+                                    </li>
                                 }
 
                                 @if (item.IsIntegration == 0 && item.MCStatus == "Perjalanan")
                                 {
                                     <li>
-                                        <a class="dropdown-item text-success" href="#" onclick="confirmClosedJob('@item.JobId'); return false;">
-                                            <i class="bi bi-check-circle text-success"></i> Close Job
+                                        <a class="dropdown-item text-success"
+                                           href="#"
+                                           onclick="confirmClosedJob('@item.JobId'); return false;">
+                                            <i class="bi bi-check-circle text-success"></i>
+                                            Close Job
                                         </a>
                                     </li>
                                 }
-                                
+
                                 <li>
                                     <a class="dropdown-item" href="/Job/Form/@item.JobId">
-                                        <i class="bi bi-pencil-square text-primary"></i> Edit
+                                        <i class="bi bi-pencil-square text-primary"></i>
+                                        Edit
                                     </a>
                                 </li>
 
                                 <li>
-                                    <a class="dropdown-item" href="/Job/PrintSPK?jobid=@item.JobId&preview=true&cust=@item.CustomerMain" target="_blank">
-                                        <i class="bi bi-eye text-primary"></i> Preview SPK
+                                    <a class="dropdown-item"
+                                       href="/Job/PrintSPK?jobid=@item.JobId&preview=true&cust=@item.CustomerMain"
+                                       target="_blank">
+                                        <i class="bi bi-eye text-primary"></i>
+                                        Preview SPK
                                     </a>
                                 </li>
 
                                 <li>
-                                    <a class="dropdown-item" href="/Job/PrintSPK?jobid=@item.JobId&cust=@item.CustomerMain" target="_blank">
-                                        <i class="bi bi-printer text-success"></i> Print SPK
+                                    <a class="dropdown-item"
+                                       href="/Job/PrintSPK?jobid=@item.JobId&cust=@item.CustomerMain"
+                                       target="_blank">
+                                        <i class="bi bi-printer text-success"></i>
+                                        Print SPK
                                     </a>
                                 </li>
+
                                 <li><hr class="dropdown-divider"></li>
+
                                 <li>
-                                    <a class="dropdown-item text-danger" href="#" onclick="confirmDelete('@item.JobId'); return false;">
-                                        <i class="bi bi-trash"></i> Delete
+                                    <a class="dropdown-item text-danger"
+                                       href="#"
+                                       onclick="confirmDelete('@item.JobId'); return false;">
+                                        <i class="bi bi-trash"></i>
+                                        Delete
                                     </a>
                                 </li>
                             </ul>
                         </div>
                     </td>
                 </tr>
+
                 i++;
             }
         }

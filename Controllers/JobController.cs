@@ -247,21 +247,23 @@ namespace TMSBilling.Controllers
             return View(data);
         }
 
-
-
         /// <summary>
         /// Query untuk mengambil data ringkasan Job berdasarkan rentang tanggal.
-        /// Menggunakan CTE untuk menghitung total DO per job, join dengan mc_fo untuk status McEasy,
+        /// Menggunakan CTE untuk menghitung total DO per job,
+        /// join dengan mc_fo untuk status McEasy,
         /// dan difilter berdasarkan user yang login.
         /// </summary>
-        //private IQueryable<JobSummaryViewModel> GetJobSummaryQuery(DateTime startDate, DateTime endDate)
+        //private IQueryable<JobSummaryViewModel> GetJobSummaryQuery(
+        //    DateTime startDate,
+        //    DateTime endDate)
         //{
         //    var username = HttpContext.Session.GetString("username") ?? "System";
+
         //    var sql = @"
         //        WITH tj AS (
         //            SELECT 
         //                jobid,
-        //                COUNT(inv_no) AS total_do
+        //                COUNT(DISTINCT inv_no) AS total_do
         //            FROM TRC_JOB
         //            GROUP BY jobid
         //        )
@@ -275,44 +277,55 @@ namespace TMSBilling.Controllers
         //            a.dest AS Dest,
         //            a.truck_size AS TruckSize,
         //            CASE 
-        //    WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
-        //    ELSE 
-        //     CASE 
-        //      WHEN a.status_job = 'DRAFT' THEN 'Draf'
-        //      WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
+        //                WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
+        //                ELSE 
+        //                    CASE 
+        //                        WHEN a.status_job = 'DRAFT' THEN 'Draf'
+        //                        WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
         //                        WHEN a.status_job = 'CLOSED' THEN 'Closed'
         //                        WHEN a.status_job = 'CANCELLED' THEN 'Cancel'
-        //      ELSE NULL
-        //     END
-        //   END AS MCStatus,
+        //                        ELSE NULL
+        //                    END
+        //            END AS MCStatus,
         //            a.vendor_plan AS VendorPlan,
         //            COALESCE(tj.total_do, 0) AS TotalDo,
-        //            a.driver_name as DriverName,
-        //            a.serv_type as ServiceType,
-        //            a.is_integration as IsIntegration,
+        //            a.driver_name AS DriverName,
+        //            a.serv_type AS ServiceType,
+        //            a.is_integration AS IsIntegration,
         //            '' AS PodSummary,
         //            '' AS PodTooltip
         //        FROM TRC_JOB_H a
-        //        LEFT JOIN tj ON a.jobid = tj.jobid
-        //        LEFT JOIN mc_fo ON mc_fo.id = a.mceasy_job_id
-        //        INNER JOIN TRC_CUST_GROUP c ON a.cust_group = c.SUB_CODE
-        //        INNER JOIN UserXCustomers d ON d.CustomerMain = c.MAIN_CUST
-        //        WHERE d.Username = {0}
-        //            AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+
+        //        LEFT JOIN tj 
+        //            ON a.jobid = tj.jobid
+
+        //        LEFT JOIN mc_fo 
+        //            ON mc_fo.id = a.mceasy_job_id
+
+        //        INNER JOIN TRC_CUST_GROUP c 
+        //            ON a.cust_group = c.SUB_CODE
+
+        //        WHERE EXISTS (
+        //            SELECT 1
+        //            FROM UserXCustomers d
+        //            WHERE d.CustomerMain = c.MAIN_CUST
+        //              AND d.Username = {0}
+        //        )
+        //        AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+
         //        ORDER BY a.id_seq DESC
         //    ";
-        //    return _context.JobSummaryView.FromSqlRaw(sql, username, startDate, endDate);
+
+        //    return _context.JobSummaryView.FromSqlRaw(
+        //        sql,
+        //        username,
+        //        startDate,
+        //        endDate
+        //    );
         //}
 
 
 
-
-        /// <summary>
-        /// Query untuk mengambil data ringkasan Job berdasarkan rentang tanggal.
-        /// Menggunakan CTE untuk menghitung total DO per job,
-        /// join dengan mc_fo untuk status McEasy,
-        /// dan difilter berdasarkan user yang login.
-        /// </summary>
         private IQueryable<JobSummaryViewModel> GetJobSummaryQuery(
             DateTime startDate,
             DateTime endDate)
@@ -320,61 +333,84 @@ namespace TMSBilling.Controllers
             var username = HttpContext.Session.GetString("username") ?? "System";
 
             var sql = @"
-                WITH tj AS (
-                    SELECT 
-                        jobid,
-                        COUNT(DISTINCT inv_no) AS total_do
-                    FROM TRC_JOB
-                    GROUP BY jobid
-                )
-                SELECT 
-                    a.id_seq AS IdSeq,
-                    a.jobid AS JobId,
-                    c.MAIN_CUST AS CustomerMain,
-                    a.truck_no AS TruckNo,
-                    a.deliv_date AS DelivDate,
-                    a.origin AS Origin,
-                    a.dest AS Dest,
-                    a.truck_size AS TruckSize,
-                    CASE 
-                        WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
-                        ELSE 
-                            CASE 
-                                WHEN a.status_job = 'DRAFT' THEN 'Draf'
-                                WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
-                                WHEN a.status_job = 'CLOSED' THEN 'Closed'
-                                WHEN a.status_job = 'CANCELLED' THEN 'Cancel'
-                                ELSE NULL
-                            END
-                    END AS MCStatus,
-                    a.vendor_plan AS VendorPlan,
-                    COALESCE(tj.total_do, 0) AS TotalDo,
-                    a.driver_name AS DriverName,
-                    a.serv_type AS ServiceType,
-                    a.is_integration AS IsIntegration,
-                    '' AS PodSummary,
-                    '' AS PodTooltip
-                FROM TRC_JOB_H a
+            WITH tj AS (
+                SELECT
+                    jobid,
+                    COUNT(DISTINCT inv_no) AS total_do
+                FROM TRC_JOB
+                GROUP BY jobid
+            ),
+            shipto AS (
+                SELECT
+                    j.jobid,
+                    COUNT(DISTINCT NULLIF(
+                        LTRIM(RTRIM(o.ship_to_address)), ''
+                    )) AS total_ship_to_address
+                FROM TRC_JOB j
+                INNER JOIN TRC_ORDER o
+                    ON j.inv_no = o.inv_no
+                GROUP BY j.jobid
+            )
+            SELECT
+                a.id_seq AS IdSeq,
+                a.jobid AS JobId,
+                c.MAIN_CUST AS CustomerMain,
+                a.truck_no AS TruckNo,
+                a.deliv_date AS DelivDate,
+                a.origin AS Origin,
+                a.dest AS Dest,
 
-                LEFT JOIN tj 
-                    ON a.jobid = tj.jobid
+                -- TAMBAHAN
+                a.serv_moda AS ServModa,
+                a.serv_type AS ServiceType,
+                a.truck_size AS TruckSize,
 
-                LEFT JOIN mc_fo 
-                    ON mc_fo.id = a.mceasy_job_id
+                -- JUMLAH ALAMAT TUJUAN UNIK
+                COALESCE(shipto.total_ship_to_address, 0) AS TotalShipToAddress,
 
-                INNER JOIN TRC_CUST_GROUP c 
-                    ON a.cust_group = c.SUB_CODE
+                CASE
+                    WHEN mc_fo.[status] IS NOT NULL THEN mc_fo.[status]
+                    ELSE
+                        CASE
+                            WHEN a.status_job = 'DRAFT' THEN 'Draf'
+                            WHEN a.status_job = 'STARTED' THEN 'Perjalanan'
+                            WHEN a.status_job = 'CLOSED' THEN 'Closed'
+                            WHEN a.status_job = 'CANCELLED' THEN 'Cancel'
+                            ELSE NULL
+                        END
+                END AS MCStatus,
 
-                WHERE EXISTS (
-                    SELECT 1
-                    FROM UserXCustomers d
-                    WHERE d.CustomerMain = c.MAIN_CUST
-                      AND d.Username = {0}
-                )
-                AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+                a.vendor_plan AS VendorPlan,
+                COALESCE(tj.total_do, 0) AS TotalDo,
+                a.driver_name AS DriverName,
+                a.is_integration AS IsIntegration,
+                '' AS PodSummary,
+                '' AS PodTooltip
 
-                ORDER BY a.id_seq DESC
-            ";
+            FROM TRC_JOB_H a
+
+            LEFT JOIN tj
+                ON a.jobid = tj.jobid
+
+            LEFT JOIN shipto
+                ON a.jobid = shipto.jobid
+
+            LEFT JOIN mc_fo
+                ON mc_fo.id = a.mceasy_job_id
+
+            INNER JOIN TRC_CUST_GROUP c
+                ON a.cust_group = c.SUB_CODE
+
+            WHERE EXISTS (
+                SELECT 1
+                FROM UserXCustomers d
+                WHERE d.CustomerMain = c.MAIN_CUST
+                  AND d.Username = {0}
+            )
+            AND CAST(a.deliv_date AS date) BETWEEN {1} AND {2}
+
+            ORDER BY a.id_seq DESC
+        ";
 
             return _context.JobSummaryView.FromSqlRaw(
                 sql,
@@ -383,6 +419,7 @@ namespace TMSBilling.Controllers
                 endDate
             );
         }
+
 
 
 
@@ -3411,6 +3448,9 @@ WHERE PrefixMonth = @PrefixMonth;";
         public int DoCount { get; set; }
         [NotMapped]
         public string PodDetailsJson { get; set; } = "[]";
+
+        public string? ServModa { get; set; }
+        public int TotalShipToAddress { get; set; }
     }
     public class VendorViewModel
     {

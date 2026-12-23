@@ -61,7 +61,7 @@
         <tr>
             <th><input type="checkbox" id="checkAll" title="Select All"></th>
             <th>#</th>
-            <th>WH Code</th>
+            <th>WH-Code</th>
             <th>Customer</th>
             <th>Cnee</th>
             <th>Invoice No</th>
@@ -69,6 +69,9 @@
             <th style="white-space:nowrap">Deliv Date</th>
             <th>Origin</th>
             <th>Destination</th>
+            <th>Moda</th>
+            <th>Service</th>
+            <th style="white-space:nowrap;">Truck Size</th>
             <th>Status</th>
             <th>Job ID</th>
             <th>Item</th>
@@ -87,6 +90,9 @@
             <th><input type="text" class="form-control form-control-sm" placeholder="YYYY-MM-DD" /></th>
             <th><input type="text" class="form-control form-control-sm" placeholder="Origin" /></th>
             <th><input type="text" class="form-control form-control-sm" placeholder="Destination" /></th>
+            <th><input type="text" class="form-control form-control-sm" placeholder="Moda" /></th>
+            <th><input type="text" class="form-control form-control-sm" placeholder="Service" /></th>
+            <th><input type="text" class="form-control form-control-sm" style="white-space:nowrap;" placeholder="Truck Size" /></th>
             <th><input type="text" class="form-control form-control-sm" placeholder="Status" /></th>
             <th><input type="text" class="form-control form-control-sm" placeholder="Job ID" /></th>
             <th></th>
@@ -116,9 +122,13 @@
                     <td>@item.DeliveryDate?.ToString("yyyy-MM-dd")</td>
                     <td>@item.OriginId</td>
                     <td>@item.DestArea</td>
-                    <td>
-                        @item.MCOrderStatus
-                    </td>
+
+                    <!-- TAMBAHAN -->
+                    <td>@item.ModaReq</td>
+                    <td>@item.ServReq</td>
+                    <td>@item.TruckSize</td>
+
+                    <td>@item.MCOrderStatus</td>
                     <td>@item.JobID</td>
                     <td>@item.TotalItem</td>
                     <td>@item.TotalQty</td>

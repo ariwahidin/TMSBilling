@@ -56,43 +56,47 @@
                 contentType: false,
                 success: res => {
                     hideLoading();
+
                     parsedData = res;
                     $("#previewArea").show();
-                    $("#previewError").text(null);
-                   
+                    $("#previewError").empty();
+
                     if (res.isValid === false) {
+
+                        // Sembunyikan tombol Submit
+                        $("#submitFinal").hide();
+
                         let html = "<ul>";
+
                         res.errors.forEach(e => {
                             html += `<li><strong>Row ${e.row} [${e.section}]</strong>: (${e.field}) ${e.message}</li>`;
                         });
+
                         html += "</ul>";
+
                         Swal.fire({
                             icon: 'error',
                             title: 'Invalid Data!',
-                            text : 'Please corect your data'
-                            // html: html
+                            text: 'Please correct your data'
                         });
 
                         $("#previewError").html(html);
-                    }else{
 
-                        // saveData();
+                    } else {
+
+                        // Tampilkan tombol Submit
+                        $("#submitFinal").show();
 
                         Swal.fire({
-                        icon: "question",
-                        title: "Data valid",
-                        text : "Do you want to save?",
-                                  showDenyButton: false,
-                                  showCancelButton: true,
-                                  confirmButtonText: "Save",
-                                  denyButtonText: `Don't save`
+                            icon: "question",
+                            title: "Data valid",
+                            text: "Do you want to save?",
+                            showCancelButton: true,
+                            confirmButtonText: "Save"
                         }).then((result) => {
-                                  /* Read more about isConfirmed, isDenied below */
-                           if (result.isConfirmed) {
-                              saveData();
-                           } else if (result.isDenied) {
-                              Swal.fire("Changes are not saved", "", "info");
-                           }
+                            if (result.isConfirmed) {
+                                saveData();
+                            }
                         });
                     }
                 },
@@ -108,12 +112,12 @@
         });
 
         function saveData (){
-            if(!parsedData.isValid){
+            if (!parsedData || !parsedData.isValid) {
                 Swal.fire("Invalid Data!", "Please correct your data", "error");
                 return;
             }
 
-            if (!parsedData || parsedData.data.length === 0) {
+            if (parsedData.data.length === 0) {
                 Swal.fire("Warning", "Data kosong, tidak bisa submit!", "warning");
                 return;
             }
